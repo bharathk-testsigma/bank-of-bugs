@@ -34,13 +34,13 @@ export function useDocumentTitle(title: string) {
   useEffect(() => { document.title = title ? `${title} · Bank of Bugs` : 'Bank of Bugs'; }, [title]);
 }
 
-export const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-export const fmtDateTime = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-export const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+export const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+export const fmtDateTime = (ms: number) => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 export function relDay(ms: number) {
   const d = new Date(ms); const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   if (ms >= start) return 'Today, ' + fmtTime(ms);
   if (ms >= start - 86400000) return 'Yesterday, ' + fmtTime(ms);
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + fmtTime(ms);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + fmtTime(ms);
 }

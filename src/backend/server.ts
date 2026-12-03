@@ -1,9 +1,9 @@
 // Bank of Bugs — simulated banking API. Runs in a service worker (real /api HTTP calls) or in the page.
 // Every rule and message here is part of the product spec: tests may assert these strings exactly.
 import type { Account, ApiRequest, ApiResponse, BillPayment, Card, Challenge, DB, Notification, PublicCard, PublicChallenge, PublicUser, Txn, User } from './types';
-import { BANKS, BILLERS, DEFAULT_CONFIG, billFor, createSeed } from './seed';
+import { BANKS, BILLERS, BOB_ROUTING, DEFAULT_CONFIG, billFor, createSeed } from './seed';
 import { loadDb, saveDb, serial } from './storage';
-import { inr, maskAccount, maskEmail, maskPhone, parseAmount } from './money';
+import { usd, maskAccount, maskEmail, maskPhone, parseAmount, PHONE_RULE, validRouting, validSsn } from './money';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -11,7 +11,7 @@ const OTP_VALID = '123456';
 const OTP_EXPIRED = '000000';
 const OTP_TTL = 2 * MIN;
 const LOCK_MS = 15 * MIN;
-const r = (rupees: number) => Math.round(rupees * 100);
+const r = (dollars: number) => Math.round(dollars * 100);
 
 class HttpError extends Error {
   constructor(public status: number, public code: string, message: string, public field?: string, public data?: any) { super(message); }
@@ -27,7 +27,7 @@ function newId(db: DB, prefix: string) { db.seq += 1; return `${prefix}_${db.seq
 function newRef(db: DB) { db.seq += 1; return 'BOB' + (20_000_000 + db.seq); }
 function token() { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); }
 
-export function publicUser(u: User): PublicUser { const { password, ...rest } = u; return rest; }
+export function publicUser(u: User): PublicUser { const { password, ...rest } = u; return { ...rest, ssn: '\u2022\u2022\u2022-\u2022\u2022-' + u.ssn.slice(-4) }; }
 function publicCard(c: Card): PublicCard { const { number, cvv, ...rest } = c; return { ...rest, last4: number.slice(-4) }; }
 function publicChallenge(ch: Challenge): PublicChallenge {
   return { id: ch.id, purpose: ch.purpose, sentTo: ch.sentTo, expiresAt: ch.expiresAt, attemptsLeft: 3 - ch.attempts, resendsLeft: 3 - ch.resends };
@@ -57,9 +57,6 @@ function checkPassword(pw: string, field = 'password') {
   if (!PASSWORD_RULE.test(pw)) fail(400, 'WEAK_PASSWORD', 'Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol.', field);
 }
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RULE = /^[6-9]\d{9}$/;
-const PAN_RULE = /^[A-Z]{5}\d{4}[A-Z]$/;
-const IFSC_RULE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 /* ------------------------------------------------------------------ OTP challenges */
 
@@ -86,7 +83,7 @@ function useChallenge(c: Ctx, id: string, purpose: string, code: string | undefi
       c.dirty = true;
       if (challenge.attempts >= 3) {
         c.db.challenges = c.db.challenges.filter((x) => x.id !== challenge.id);
-        fail(400, 'OTP_LOCKED', 'Too many wrong codes. For your safety we’ve cancelled this request. Please start again.', 'otp');
+        fail(400, 'OTP_LOCKED', 'Too many wrong codes. For your safety we’ve canceled this request. Please start again.', 'otp');
       }
       const left = 3 - challenge.attempts;
       fail(400, 'OTP_INVALID', `Wrong code. You have ${left} ${left === 1 ? 'attempt' : 'attempts'} left.`, 'otp', { attemptsLeft: left });
@@ -104,7 +101,7 @@ function processDue(db: DB, now: number): boolean {
   for (const t of db.transactions) {
     if (t.status === 'pending' && t.settleAt && t.settleAt <= now) {
       t.status = 'success'; delete t.settleAt; changed = true;
-      notify(db, t.userId, 'transaction', 'Transfer completed', `${inr(t.amount)} to ${t.counterparty} has gone through. Reference ${t.id}.`, now);
+      notify(db, t.userId, 'transaction', 'Transfer completed', `${usd(t.amount)} to ${t.counterparty} has gone through. Reference ${t.id}.`, now);
     }
     if (t.status === 'success' && t.reverseAt && t.reverseAt <= now) {
       t.status = 'reversed'; delete t.reverseAt; changed = true;
@@ -113,7 +110,7 @@ function processDue(db: DB, now: number): boolean {
         acct.balance += t.amount;
         db.transactions.unshift({ id: newRef(db), userId: t.userId, accountId: acct.id, direction: 'credit', amount: t.amount, counterparty: 'Reversal, ' + t.counterparty, category: 'Refund', method: t.method, status: 'success', remarks: 'Reversal of ' + t.id, createdAt: now, balanceAfter: acct.balance });
       }
-      notify(db, t.userId, 'transaction', 'Transfer reversed', `${inr(t.amount)} to ${t.counterparty} was returned by the other bank and is back in your account. Reference ${t.id}.`, now);
+      notify(db, t.userId, 'transaction', 'Transfer reversed', `${usd(t.amount)} to ${t.counterparty} was returned by the other bank and is back in your account. Reference ${t.id}.`, now);
     }
   }
   const today = localDate(now);
@@ -126,13 +123,13 @@ function processDue(db: DB, now: number): boolean {
       p.attempts += 1; p.updatedAt = now;
       if (!acct || acct.balance < p.amount || db.config.billOutcome === 'failed') {
         p.status = 'failed'; p.failureReason = !acct || acct.balance < p.amount ? 'Not enough balance on the scheduled date.' : 'The biller did not accept the payment.';
-        notify(db, p.userId, 'bill', 'Scheduled payment failed', `${inr(p.amount)} to ${biller?.name}: ${p.failureReason} You can try again from Bill payments.`, now);
+        notify(db, p.userId, 'bill', 'Scheduled payment failed', `${usd(p.amount)} to ${biller?.name}: ${p.failureReason} You can try again from Bill payments.`, now);
       } else {
         acct.balance -= p.amount;
         const txn: Txn = { id: newRef(db), userId: p.userId, accountId: acct.id, direction: 'debit', amount: p.amount, counterparty: biller?.name || 'Biller', category: 'Bills', method: 'Bill pay', status: 'success', remarks: `Scheduled payment, ${ub?.nickname || ''}`.trim(), createdAt: now, balanceAfter: acct.balance };
         db.transactions.unshift(txn);
         p.status = 'paid'; p.txnId = txn.id;
-        notify(db, p.userId, 'bill', 'Scheduled bill paid', `${inr(p.amount)} paid to ${biller?.name}. Reference ${txn.id}.`, now);
+        notify(db, p.userId, 'bill', 'Scheduled bill paid', `${usd(p.amount)} paid to ${biller?.name}. Reference ${txn.id}.`, now);
       }
     }
   }
@@ -204,20 +201,20 @@ const checkEmail: Handler = (c) => {
 
 const registerStart: Handler = (c) => {
   const b = c.req.body || {};
-  const name = str(b.name), dob = str(b.dob), pan = str(b.pan).toUpperCase(), email = str(b.email).toLowerCase(), phone = str(b.phone), password = String(b.password ?? '');
-  if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) fail(400, 'INVALID_NAME', 'Enter your full name as it appears on your PAN card.', 'name');
+  const name = str(b.name), dob = str(b.dob), ssn = str(b.ssn).replace(/\D/g, ''), email = str(b.email).toLowerCase(), phone = str(b.phone).replace(/\D/g, ''), password = String(b.password ?? '');
+  if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) fail(400, 'INVALID_NAME', 'Enter your full legal name.', 'name');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob))) fail(400, 'INVALID_DOB', 'Enter your date of birth.', 'dob');
   const age = (c.now - Date.parse(dob)) / (365.25 * DAY);
   if (age < 18) fail(400, 'UNDERAGE', 'You must be 18 or older to open an account.', 'dob');
   if (age > 120) fail(400, 'INVALID_DOB', 'Enter a real date of birth.', 'dob');
-  if (!PAN_RULE.test(pan)) fail(400, 'INVALID_PAN', 'Enter a valid PAN, like ABCDE1234F.', 'pan');
+  if (!validSsn(ssn)) fail(400, 'INVALID_SSN', 'Enter a valid Social Security number, like 123-45-6789.', 'ssn');
   if (!EMAIL_RULE.test(email)) fail(400, 'INVALID_EMAIL', 'Enter a valid email address, like name@example.com.', 'email');
   if (c.db.users.some((u) => u.email === email)) fail(409, 'EMAIL_TAKEN', 'An account with this email already exists. Sign in instead.', 'email');
-  if (!PHONE_RULE.test(phone)) fail(400, 'INVALID_PHONE', 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9.', 'phone');
+  if (!PHONE_RULE.test(phone)) fail(400, 'INVALID_PHONE', 'Enter a 10-digit US mobile number, like (415) 555-0142.', 'phone');
   checkPassword(password);
   if (b.confirmPassword !== undefined && b.confirmPassword !== password) fail(400, 'PASSWORD_MISMATCH', 'The passwords don’t match.', 'confirmPassword');
   if (!b.acceptTerms) fail(400, 'TERMS_REQUIRED', 'You need to agree to the terms before you continue.', 'acceptTerms');
-  const ch = createChallenge(c, 'register', null, { name, dob, pan, email, phone, password }, maskPhone(phone));
+  const ch = createChallenge(c, 'register', null, { name, dob, ssn: `${ssn.slice(0, 3)}-${ssn.slice(3, 5)}-${ssn.slice(5)}`, email, phone, password }, maskPhone(phone));
   return { challenge: publicChallenge(ch) };
 };
 
@@ -225,19 +222,19 @@ const registerVerify: Handler = (c) => {
   const p = useChallenge(c, str(c.req.body?.challengeId), 'register', c.req.body?.code);
   if (c.db.users.some((u) => u.email === p.email)) fail(409, 'EMAIL_TAKEN', 'An account with this email already exists. Sign in instead.', 'email');
   const user: User = {
-    id: newId(c.db, 'u'), email: p.email, password: p.password, name: p.name, phone: p.phone, dob: p.dob, pan: p.pan, address: '',
-    failedLogins: 0, lockedUntil: 0, perTxnLimit: r(50000), dailyLimit: r(100000),
+    id: newId(c.db, 'u'), email: p.email, password: p.password, name: p.name, phone: p.phone, dob: p.dob, ssn: p.ssn, address: '',
+    failedLogins: 0, lockedUntil: 0, perTxnLimit: r(5000), dailyLimit: r(10000),
     prefs: { theme: 'light', emailAlerts: true, smsAlerts: true, marketing: false, loginOtp: true }, createdAt: c.now,
   };
   c.db.users.push(user);
-  const number = '5010' + String(10_000_000 + (c.db.seq % 89_999_999)).slice(0, 8);
-  const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'savings', name: 'Savings account', number, ifsc: 'BOBX0001337', branch: 'Bank of Bugs, Digital Branch', balance: 0, status: 'active', openedAt: c.now };
+  const number = '400210' + String(1_000_000 + (c.db.seq % 8_999_999)).slice(0, 7);
+  const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'checking', name: 'Checking', number, routing: BOB_ROUTING, branch: 'Bank of Bugs, Online', balance: 0, status: 'active', openedAt: c.now };
   c.db.accounts.push(acct);
-  let digits = '6521';
+  let digits = '4111';
   for (let i = 0; i < 12; i++) digits += String((c.db.seq * (i + 7)) % 10);
   const exp = new Date(c.now + 5 * 365 * DAY);
-  c.db.cards.push({ id: newId(c.db, 'card'), userId: user.id, accountId: acct.id, kind: 'debit', network: 'RuPay', number: digits, cvv: String(100 + (c.db.seq % 900)), holder: user.name.toUpperCase(), expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}`, status: 'active', limits: { daily: r(50000), atm: r(25000), online: true, international: false, contactless: true } });
-  notify(c.db, user.id, 'info', 'Welcome to Bank of Bugs', 'Your savings account is ready. Add money or a beneficiary to get started.', c.now);
+  c.db.cards.push({ id: newId(c.db, 'card'), userId: user.id, accountId: acct.id, kind: 'debit', network: 'Visa', number: digits, cvv: String(100 + (c.db.seq % 900)), holder: user.name.toUpperCase(), expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}`, status: 'active', limits: { daily: r(3000), atm: r(500), online: true, international: false, contactless: true } });
+  notify(c.db, user.id, 'info', 'Welcome to Bank of Bugs', 'Your checking account is ready. Add money or a recipient to get started.', c.now);
   return startSession(c, user);
 };
 
@@ -308,7 +305,7 @@ const contactStart: Handler = (c) => {
     return { challenge: publicChallenge(createChallenge(c, 'contact', u.id, { field, value: email }, maskEmail(email))) };
   }
   if (field === 'phone') {
-    if (!PHONE_RULE.test(value)) fail(400, 'INVALID_PHONE', 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9.', 'value');
+    if (!PHONE_RULE.test(value.replace(/\D/g, ''))) fail(400, 'INVALID_PHONE', 'Enter a 10-digit US mobile number, like (415) 555-0142.', 'value');
     if (value === u.phone) fail(400, 'SAME_VALUE', 'This is already your mobile number.', 'value');
     return { challenge: publicChallenge(createChallenge(c, 'contact', u.id, { field, value }, maskPhone(value))) };
   }
@@ -416,7 +413,7 @@ const getTxn: Handler = (c, { id }) => {
 function sentToday(c: Ctx, userId: string) {
   const since = startOfToday(c.now);
   return c.db.transactions
-    .filter((t) => t.userId === userId && t.beneficiaryId && t.direction === 'debit' && t.createdAt >= since && (t.status === 'success' || t.status === 'pending'))
+    .filter((t) => t.userId === userId && t.recipientId && t.direction === 'debit' && t.createdAt >= since && (t.status === 'success' || t.status === 'pending'))
     .reduce((s, t) => s + t.amount, 0);
 }
 
@@ -424,43 +421,43 @@ function validateTransfer(c: Ctx, b: any) {
   const u = need(c);
   const amount = parseAmount(b.amount ?? '');
   if (b.amount === undefined || b.amount === '' || b.amount === null) fail(400, 'REQUIRED', 'Enter an amount.', 'amount');
-  if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in rupees, like 2500 or 2500.50.', 'amount');
-  if (amount < r(1)) fail(400, 'AMOUNT_MIN', 'Enter at least ₹1.', 'amount');
+  if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in dollars, like 250 or 250.50.', 'amount');
+  if (amount < r(1)) fail(400, 'AMOUNT_MIN', 'Enter at least $1.', 'amount');
   const from = c.db.accounts.find((a) => a.id === b.fromAccountId && a.userId === u.id);
   if (!from) fail(400, 'REQUIRED', 'Choose an account to send from.', 'fromAccountId');
   const fromAcct = from as Account;
   if (fromAcct.status !== 'active') fail(422, 'ACCOUNT_FROZEN', 'This account is frozen. Choose another account.', 'fromAccountId');
   const remarks = str(b.remarks);
   if (remarks.length > 50) fail(400, 'REMARKS_TOO_LONG', 'Keep the note to 50 characters or fewer.', 'remarks');
-  let to: { kind: 'own'; account: Account } | { kind: 'beneficiary'; beneficiary: any };
+  let to: { kind: 'own'; account: Account } | { kind: 'recipient'; recipient: any };
   if (b.toType === 'own') {
     const acct = c.db.accounts.find((a) => a.id === b.toAccountId && a.userId === u.id);
     if (!acct) fail(400, 'REQUIRED', 'Choose an account to send to.', 'toAccountId');
     if ((acct as Account).id === fromAcct.id) fail(400, 'SAME_ACCOUNT', 'Choose a different account to send to.', 'toAccountId');
     to = { kind: 'own', account: acct as Account };
   } else {
-    const ben = c.db.beneficiaries.find((x) => x.id === b.beneficiaryId && x.userId === u.id);
-    if (!ben) fail(400, 'REQUIRED', 'Choose who to send money to.', 'beneficiaryId');
-    to = { kind: 'beneficiary', beneficiary: ben };
+    const ben = c.db.recipients.find((x) => x.id === b.recipientId && x.userId === u.id);
+    if (!ben) fail(400, 'REQUIRED', 'Choose who to send money to.', 'recipientId');
+    to = { kind: 'recipient', recipient: ben };
   }
-  if (amount > fromAcct.balance) fail(422, 'INSUFFICIENT_FUNDS', `Not enough balance. You can send up to ${inr(fromAcct.balance)} from this account.`, 'amount', { available: fromAcct.balance });
-  if (to.kind === 'beneficiary') {
-    if (amount > u.perTxnLimit) fail(422, 'LIMIT_PER_TXN', `The most you can send in one transfer is ${inr(u.perTxnLimit)}.`, 'amount', { limit: u.perTxnLimit });
-    if (!to.beneficiary.verified && amount > r(10000)) fail(422, 'LIMIT_UNVERIFIED', 'This beneficiary isn’t verified yet, so you can send up to ₹10,000.00. Verify them to send more.', 'amount');
+  if (amount > fromAcct.balance) fail(422, 'INSUFFICIENT_FUNDS', `Not enough balance. You can send up to ${usd(fromAcct.balance)} from this account.`, 'amount', { available: fromAcct.balance });
+  if (to.kind === 'recipient') {
+    if (amount > u.perTxnLimit) fail(422, 'LIMIT_PER_TXN', `The most you can send in one transfer is ${usd(u.perTxnLimit)}.`, 'amount', { limit: u.perTxnLimit });
+    if (!to.recipient.verified && amount > r(1000)) fail(422, 'LIMIT_UNVERIFIED', 'This recipient isn’t verified yet, so you can send up to $1,000.00. Verify them to send more.', 'amount');
     const used = sentToday(c, u.id);
-    if (used + amount > u.dailyLimit) fail(422, 'LIMIT_DAILY', `This would go over your daily limit of ${inr(u.dailyLimit)}. You can send ${inr(Math.max(0, u.dailyLimit - used))} more today.`, 'amount', { remaining: Math.max(0, u.dailyLimit - used) });
+    if (used + amount > u.dailyLimit) fail(422, 'LIMIT_DAILY', `This would go over your daily limit of ${usd(u.dailyLimit)}. You can send ${usd(Math.max(0, u.dailyLimit - used))} more today.`, 'amount', { remaining: Math.max(0, u.dailyLimit - used) });
     if (!b.confirmDuplicate) {
-      const dup = c.db.transactions.find((t) => t.userId === u.id && t.beneficiaryId === to.beneficiary.id && t.amount === amount && t.direction === 'debit' && (t.status === 'success' || t.status === 'pending') && c.now - t.createdAt < 2 * MIN);
-      if (dup) fail(409, 'DUPLICATE_TRANSFER', `You sent ${inr(amount)} to ${to.beneficiary.name} a moment ago. Do you want to send it again?`, 'amount', { txnId: dup.id });
+      const dup = c.db.transactions.find((t) => t.userId === u.id && t.recipientId === to.recipient.id && t.amount === amount && t.direction === 'debit' && (t.status === 'success' || t.status === 'pending') && c.now - t.createdAt < 2 * MIN);
+      if (dup) fail(409, 'DUPLICATE_TRANSFER', `You sent ${usd(amount)} to ${to.recipient.name} a moment ago. Do you want to send it again?`, 'amount', { txnId: dup.id });
     }
   }
-  return { u, amount, from: fromAcct, to, remarks, mode: b.mode === 'NEFT' ? 'NEFT' : 'IMPS' };
+  return { u, amount, from: fromAcct, to, remarks, mode: b.mode === 'ACH' ? 'ACH' : 'Instant' };
 }
 
 const prepareTransfer: Handler = (c) => {
   const v = validateTransfer(c, c.req.body || {});
-  const toLabel = v.to.kind === 'own' ? { name: v.to.account.name, detail: maskAccount(v.to.account.number), bank: 'Bank of Bugs' } : { name: v.to.beneficiary.name, detail: maskAccount(v.to.beneficiary.accountNumber), bank: v.to.beneficiary.bank };
-  const review = { amount: v.amount, fee: 0, from: { id: v.from.id, name: v.from.name, number: maskAccount(v.from.number), balance: v.from.balance }, to: toLabel, remarks: v.remarks, mode: v.to.kind === 'own' ? 'Instant (own account)' : v.mode === 'NEFT' ? 'NEFT, within 2 hours' : 'IMPS, instant' };
+  const toLabel = v.to.kind === 'own' ? { name: v.to.account.name, detail: maskAccount(v.to.account.number), bank: 'Bank of Bugs' } : { name: v.to.recipient.name, detail: maskAccount(v.to.recipient.accountNumber), bank: v.to.recipient.bank };
+  const review = { amount: v.amount, fee: 0, from: { id: v.from.id, name: v.from.name, number: maskAccount(v.from.number), balance: v.from.balance }, to: toLabel, remarks: v.remarks, mode: v.to.kind === 'own' ? 'Instant, between your accounts' : v.mode === 'ACH' ? 'Standard ACH, 1 to 3 business days' : 'Instant, arrives in seconds' };
   const ch = createChallenge(c, 'transfer', v.u.id, { ...c.req.body, confirmDuplicate: true }, maskPhone(v.u.phone), v.to.kind !== 'own');
   return { review, challenge: publicChallenge(ch), otpRequired: ch.requiresOtp };
 };
@@ -475,17 +472,17 @@ const confirmTransfer: Handler = (c) => {
   else if (v.amount === r(777)) outcome = 'pending';
   else if (v.amount === r(666)) outcome = 'reversed';
   if (v.to.kind === 'own' && outcome !== 'failed') outcome = 'success';
-  const counterparty = v.to.kind === 'own' ? `${v.to.account.name} ${maskAccount(v.to.account.number)}` : v.to.beneficiary.name;
+  const counterparty = v.to.kind === 'own' ? `${v.to.account.name} ${maskAccount(v.to.account.number)}` : v.to.recipient.name;
   const txn: Txn = {
     id: newRef(c.db), userId: v.u.id, accountId: v.from.id, direction: 'debit', amount: v.amount, counterparty, category: v.to.kind === 'own' ? 'Own transfer' : 'Transfer',
     method: v.to.kind === 'own' ? 'Internal' : v.mode, status: outcome === 'reversed' ? 'success' : outcome, remarks: v.remarks, createdAt: c.now,
-    beneficiaryId: v.to.kind === 'beneficiary' ? v.to.beneficiary.id : undefined,
+    recipientId: v.to.kind === 'recipient' ? v.to.recipient.id : undefined,
   };
   if (outcome === 'failed') {
     txn.failureReason = 'The bank could not complete this transfer.';
     txn.balanceAfter = v.from.balance;
     c.db.transactions.unshift(txn);
-    notify(c.db, v.u.id, 'transaction', 'Transfer failed', `${inr(v.amount)} to ${counterparty} failed. No money left your account. Reference ${txn.id}.`, c.now);
+    notify(c.db, v.u.id, 'transaction', 'Transfer failed', `${usd(v.amount)} to ${counterparty} failed. No money left your account. Reference ${txn.id}.`, c.now);
     fail(422, 'TRANSFER_FAILED', 'The bank could not complete this transfer. No money left your account. Please try again.', undefined, { txn });
   }
   v.from.balance -= v.amount;
@@ -497,75 +494,74 @@ const confirmTransfer: Handler = (c) => {
     v.to.account.balance += v.amount;
     c.db.transactions.unshift({ id: newRef(c.db), userId: v.u.id, accountId: v.to.account.id, direction: 'credit', amount: v.amount, counterparty: `${v.from.name} ${maskAccount(v.from.number)}`, category: 'Own transfer', method: 'Internal', status: 'success', remarks: v.remarks, createdAt: c.now, balanceAfter: v.to.account.balance });
   }
-  notify(c.db, v.u.id, 'transaction', outcome === 'pending' ? 'Transfer is processing' : 'Money sent', outcome === 'pending' ? `${inr(v.amount)} to ${counterparty} is processing. We’ll let you know when it completes. Reference ${txn.id}.` : `${inr(v.amount)} sent to ${counterparty}. Reference ${txn.id}.`, c.now);
+  notify(c.db, v.u.id, 'transaction', outcome === 'pending' ? 'Transfer is processing' : 'Money sent', outcome === 'pending' ? `${usd(v.amount)} to ${counterparty} is processing. We’ll let you know when it completes. Reference ${txn.id}.` : `${usd(v.amount)} sent to ${counterparty}. Reference ${txn.id}.`, c.now);
   return { txn, balance: v.from.balance };
 };
 
-/* ------------------------------------------------------------------ beneficiaries */
+/* ------------------------------------------------------------------ recipients */
 
 const listBens: Handler = (c) => {
   const u = need(c);
-  return { beneficiaries: c.db.beneficiaries.filter((b) => b.userId === u.id).sort((a, b) => a.name.localeCompare(b.name)) };
+  return { recipients: c.db.recipients.filter((b) => b.userId === u.id).sort((a, b) => a.name.localeCompare(b.name)) };
 };
 
-const lookupIfsc: Handler = (_c, { code }) => {
-  const ifsc = code.toUpperCase();
-  if (!IFSC_RULE.test(ifsc)) fail(400, 'INVALID_IFSC', 'Enter a valid IFSC, like BOBX0001337.', 'ifsc');
-  return { ifsc, bank: BANKS[ifsc.slice(0, 4)] || 'Other bank', branch: BANKS[ifsc.slice(0, 4)] ? 'Main branch' : 'Branch ' + ifsc.slice(5) };
+const lookupRouting: Handler = (_c, { code }) => {
+  if (!validRouting(code)) fail(400, 'INVALID_ROUTING', 'Enter a valid 9-digit routing number, like 112000134.', 'routing');
+  return { routing: code, bank: BANKS[code] || 'Other US bank' };
 };
 
 const addBen: Handler = (c) => {
   const u = need(c);
   const b = c.req.body || {};
-  const name = str(b.name), nickname = str(b.nickname), acct = str(b.accountNumber).replace(/\s/g, ''), confirm = str(b.confirmAccountNumber).replace(/\s/g, ''), ifsc = str(b.ifsc).toUpperCase();
+  const name = str(b.name), nickname = str(b.nickname), acct = str(b.accountNumber).replace(/\s/g, ''), confirm = str(b.confirmAccountNumber).replace(/\s/g, ''), routing = str(b.routing).replace(/\D/g, '');
   if (!/^[A-Za-z][A-Za-z .'&-]{1,59}$/.test(name)) fail(400, 'INVALID_NAME', 'Enter the account holder’s name using letters only.', 'name');
   if (!/^\d{8,18}$/.test(acct)) fail(400, 'INVALID_ACCOUNT', 'Enter a valid account number. It has 8 to 18 digits.', 'accountNumber');
   if (acct !== confirm) fail(400, 'ACCOUNT_MISMATCH', 'The account numbers don’t match.', 'confirmAccountNumber');
-  if (!IFSC_RULE.test(ifsc)) fail(400, 'INVALID_IFSC', 'Enter a valid IFSC, like BOBX0001337.', 'ifsc');
+  if (!validRouting(routing)) fail(400, 'INVALID_ROUTING', 'Enter a valid 9-digit routing number, like 112000134.', 'routing');
   if (nickname.length > 20) fail(400, 'NICKNAME_TOO_LONG', 'Keep the nickname to 20 characters or fewer.', 'nickname');
-  const dup = c.db.beneficiaries.find((x) => x.userId === u.id && x.accountNumber === acct && x.ifsc === ifsc);
-  if (dup) fail(409, 'BENEFICIARY_EXISTS', `You’ve already added this account as ${dup.name}.`, 'accountNumber');
-  if (/^0+$/.test(acct)) fail(422, 'ACCOUNT_NOT_FOUND', 'We couldn’t find this account. Check the account number and IFSC.', 'accountNumber');
+  const dup = c.db.recipients.find((x) => x.userId === u.id && x.accountNumber === acct && x.routing === routing);
+  if (dup) fail(409, 'RECIPIENT_EXISTS', `You’ve already added this account as ${dup.name}.`, 'accountNumber');
+  if (/^0+$/.test(acct)) fail(422, 'ACCOUNT_NOT_FOUND', 'We couldn’t find this account. Check the account and routing numbers.', 'accountNumber');
   if (c.db.accounts.some((a) => a.userId === u.id && a.number === acct)) fail(400, 'OWN_ACCOUNT', 'This is your own account. Use “Between my accounts” to move money.', 'accountNumber');
-  const ben = { id: newId(c.db, 'ben'), userId: u.id, name, nickname, accountNumber: acct, ifsc, bank: BANKS[ifsc.slice(0, 4)] || 'Other bank', verified: false, createdAt: c.now };
-  c.db.beneficiaries.push(ben);
-  const ch = createChallenge(c, 'beneficiary', u.id, { beneficiaryId: ben.id }, maskPhone(u.phone));
-  return { beneficiary: ben, challenge: publicChallenge(ch) };
+  const ben = { id: newId(c.db, 'rcp'), userId: u.id, name, nickname, accountNumber: acct, routing, bank: BANKS[routing] || 'Other US bank', verified: false, createdAt: c.now };
+  c.db.recipients.push(ben);
+  const ch = createChallenge(c, 'recipient', u.id, { recipientId: ben.id }, maskPhone(u.phone));
+  return { recipient: ben, challenge: publicChallenge(ch) };
 };
 
 const startVerifyBen: Handler = (c, { id }) => {
   const u = need(c);
-  const ben = c.db.beneficiaries.find((x) => x.id === id && x.userId === u.id);
-  if (!ben) fail(404, 'BENEFICIARY_NOT_FOUND', 'We couldn’t find that beneficiary.');
-  if (ben!.verified) fail(409, 'ALREADY_VERIFIED', 'This beneficiary is already verified.');
-  return { challenge: publicChallenge(createChallenge(c, 'beneficiary', u.id, { beneficiaryId: id }, maskPhone(u.phone))) };
+  const ben = c.db.recipients.find((x) => x.id === id && x.userId === u.id);
+  if (!ben) fail(404, 'RECIPIENT_NOT_FOUND', 'We couldn’t find that recipient.');
+  if (ben!.verified) fail(409, 'ALREADY_VERIFIED', 'This recipient is already verified.');
+  return { challenge: publicChallenge(createChallenge(c, 'recipient', u.id, { recipientId: id }, maskPhone(u.phone))) };
 };
 
 const verifyBen: Handler = (c) => {
   const u = need(c);
-  const p = useChallenge(c, str(c.req.body?.challengeId), 'beneficiary', c.req.body?.code);
-  const ben = c.db.beneficiaries.find((x) => x.id === p.beneficiaryId && x.userId === u.id);
-  if (!ben) fail(404, 'BENEFICIARY_NOT_FOUND', 'We couldn’t find that beneficiary.');
+  const p = useChallenge(c, str(c.req.body?.challengeId), 'recipient', c.req.body?.code);
+  const ben = c.db.recipients.find((x) => x.id === p.recipientId && x.userId === u.id);
+  if (!ben) fail(404, 'RECIPIENT_NOT_FOUND', 'We couldn’t find that recipient.');
   ben!.verified = true;
-  notify(c.db, u.id, 'security', 'Beneficiary added', `${ben!.name} can now receive up to ${inr(u.perTxnLimit)} per transfer.`, c.now);
-  return { beneficiary: ben };
+  notify(c.db, u.id, 'security', 'Recipient added', `${ben!.name} can now receive up to ${usd(u.perTxnLimit)} per transfer.`, c.now);
+  return { recipient: ben };
 };
 
 const updateBen: Handler = (c, { id }) => {
   const u = need(c);
-  const ben = c.db.beneficiaries.find((x) => x.id === id && x.userId === u.id);
-  if (!ben) fail(404, 'BENEFICIARY_NOT_FOUND', 'We couldn’t find that beneficiary.');
+  const ben = c.db.recipients.find((x) => x.id === id && x.userId === u.id);
+  if (!ben) fail(404, 'RECIPIENT_NOT_FOUND', 'We couldn’t find that recipient.');
   const nickname = str(c.req.body?.nickname);
   if (nickname.length > 20) fail(400, 'NICKNAME_TOO_LONG', 'Keep the nickname to 20 characters or fewer.', 'nickname');
   ben!.nickname = nickname; c.dirty = true;
-  return { beneficiary: ben };
+  return { recipient: ben };
 };
 
 const deleteBen: Handler = (c, { id }) => {
   const u = need(c);
-  const ben = c.db.beneficiaries.find((x) => x.id === id && x.userId === u.id);
-  if (!ben) fail(404, 'BENEFICIARY_NOT_FOUND', 'We couldn’t find that beneficiary.');
-  c.db.beneficiaries = c.db.beneficiaries.filter((x) => x.id !== id); c.dirty = true;
+  const ben = c.db.recipients.find((x) => x.id === id && x.userId === u.id);
+  if (!ben) fail(404, 'RECIPIENT_NOT_FOUND', 'We couldn’t find that recipient.');
+  c.db.recipients = c.db.recipients.filter((x) => x.id !== id); c.dirty = true;
   return { ok: true };
 };
 
@@ -603,10 +599,10 @@ const unfreezeCard: Handler = (c, { id }) => {
 const updateLimits: Handler = (c, { id }) => {
   const card = ownCard(c, id); cardGuard(card);
   const b = c.req.body || {};
-  const maxDaily = card.kind === 'credit' ? r(300000) : r(200000);
+  const maxDaily = card.kind === 'credit' ? r(20000) : r(10000);
   const daily = Number(b.daily), atm = Number(b.atm);
-  if (!Number.isInteger(daily) || daily < 0 || daily > maxDaily) fail(400, 'LIMIT_RANGE', `Set a daily limit between ₹0 and ${inr(maxDaily)}.`, 'daily');
-  if (!Number.isInteger(atm) || atm < 0 || atm > r(100000) || atm % r(500) !== 0) fail(400, 'LIMIT_RANGE', 'Set an ATM limit between ₹0 and ₹1,00,000.00, in steps of ₹500.', 'atm');
+  if (!Number.isInteger(daily) || daily < 0 || daily > maxDaily) fail(400, 'LIMIT_RANGE', `Set a daily limit between $0 and ${usd(maxDaily)}.`, 'daily');
+  if (!Number.isInteger(atm) || atm < 0 || atm > r(2000) || atm % r(20) !== 0) fail(400, 'LIMIT_RANGE', 'Set an ATM limit between $0 and $2,000.00, in steps of $20.', 'atm');
   if (atm > daily) fail(400, 'ATM_OVER_DAILY', 'The ATM limit can’t be more than the daily limit.', 'atm');
   card.limits = { daily, atm, online: !!b.online, international: !!b.international, contactless: !!b.contactless };
   c.dirty = true;
@@ -664,7 +660,7 @@ const removeBiller: Handler = (c, { id }) => {
   const u = need(c);
   if (!c.db.userBillers.some((x) => x.id === id && x.userId === u.id)) fail(404, 'BILLER_NOT_FOUND', 'We couldn’t find that biller.');
   c.db.userBillers = c.db.userBillers.filter((x) => x.id !== id);
-  for (const p of c.db.billPayments) if (p.userBillerId === id && p.status === 'scheduled') p.status = 'cancelled';
+  for (const p of c.db.billPayments) if (p.userBillerId === id && p.status === 'scheduled') p.status = 'canceled';
   c.dirty = true;
   return { ok: true };
 };
@@ -686,9 +682,9 @@ function validatePayment(c: Ctx, b: any) {
   const acct = c.db.accounts.find((a) => a.id === b.accountId && a.userId === u.id);
   if (!acct) fail(400, 'REQUIRED', 'Choose an account to pay from.', 'accountId');
   const amount = parseAmount(b.amount ?? '');
-  if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in rupees, like 1240 or 1240.50.', 'amount');
-  if (amount < r(1)) fail(400, 'AMOUNT_MIN', 'Enter at least ₹1.', 'amount');
-  if (amount > r(100000)) fail(422, 'LIMIT_BILL', 'The most you can pay in one bill payment is ₹1,00,000.00.', 'amount');
+  if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in dollars, like 124 or 124.50.', 'amount');
+  if (amount < r(1)) fail(400, 'AMOUNT_MIN', 'Enter at least $1.', 'amount');
+  if (amount > r(10000)) fail(422, 'LIMIT_BILL', 'The most you can pay in one bill payment is $10,000.00.', 'amount');
   let scheduleFor: string | undefined;
   if (b.scheduleFor) {
     scheduleFor = str(b.scheduleFor);
@@ -696,7 +692,7 @@ function validatePayment(c: Ctx, b: any) {
     const max = localDate(c.now + 90 * DAY);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduleFor) || scheduleFor <= today || scheduleFor > max) fail(400, 'INVALID_DATE', 'Choose a date between tomorrow and 90 days from now.', 'scheduleFor');
   } else if (amount > acct!.balance) {
-    fail(422, 'INSUFFICIENT_FUNDS', `Not enough balance. You can pay up to ${inr(acct!.balance)} from this account.`, 'amount');
+    fail(422, 'INSUFFICIENT_FUNDS', `Not enough balance. You can pay up to ${usd(acct!.balance)} from this account.`, 'amount');
   }
   return { u, ub: ub!, acct: acct!, amount, scheduleFor, biller: BILLERS.find((x) => x.id === ub!.billerId)! };
 }
@@ -706,7 +702,7 @@ const payBill: Handler = (c) => {
   if (v.scheduleFor) {
     const p: BillPayment = { id: newId(c.db, 'pay'), userId: v.u.id, userBillerId: v.ub.id, accountId: v.acct.id, amount: v.amount, status: 'scheduled', scheduledFor: v.scheduleFor, attempts: 0, createdAt: c.now, updatedAt: c.now };
     c.db.billPayments.push(p); c.dirty = true;
-    notify(c.db, v.u.id, 'bill', 'Payment scheduled', `${inr(v.amount)} to ${v.biller.name} will be paid on ${v.scheduleFor}.`, c.now);
+    notify(c.db, v.u.id, 'bill', 'Payment scheduled', `${usd(v.amount)} to ${v.biller.name} will be paid on ${v.scheduleFor}.`, c.now);
     return { payment: p, scheduled: true };
   }
   const ch = createChallenge(c, 'bill', v.u.id, { draft: { userBillerId: v.ub.id, accountId: v.acct.id, amount: v.amount } }, maskPhone(v.u.phone));
@@ -722,18 +718,18 @@ function executePayment(c: Ctx, p: BillPayment) {
   const failNow = forced === 'failed' || (forced === 'auto' && p.amount === r(13));
   if (p.amount > acct.balance) {
     p.status = 'failed'; p.failureReason = 'Not enough balance.';
-    fail(422, 'INSUFFICIENT_FUNDS', `Not enough balance. You can pay up to ${inr(acct.balance)} from this account.`, 'amount', { payment: p });
+    fail(422, 'INSUFFICIENT_FUNDS', `Not enough balance. You can pay up to ${usd(acct.balance)} from this account.`, 'amount', { payment: p });
   }
   if (failNow) {
     p.status = 'failed'; p.failureReason = 'The biller did not accept the payment.';
-    notify(c.db, p.userId, 'bill', 'Bill payment failed', `${inr(p.amount)} to ${biller.name} failed. No money left your account.`, c.now);
+    notify(c.db, p.userId, 'bill', 'Bill payment failed', `${usd(p.amount)} to ${biller.name} failed. No money left your account.`, c.now);
     fail(422, 'PAYMENT_FAILED', `The payment to ${biller.name} failed. No money left your account. You can try again${p.attempts < 3 ? ` (${3 - p.attempts} ${3 - p.attempts === 1 ? 'try' : 'tries'} left)` : ''}.`, undefined, { payment: p, retriesLeft: Math.max(0, 3 - p.attempts) });
   }
   acct.balance -= p.amount;
   const txn: Txn = { id: newRef(c.db), userId: p.userId, accountId: acct.id, direction: 'debit', amount: p.amount, counterparty: biller.name, category: 'Bills', method: 'Bill pay', status: 'success', remarks: ub.nickname, createdAt: c.now, balanceAfter: acct.balance };
   c.db.transactions.unshift(txn);
   p.status = 'paid'; p.txnId = txn.id; p.failureReason = undefined;
-  notify(c.db, p.userId, 'bill', 'Bill paid', `${inr(p.amount)} paid to ${biller.name}. Reference ${txn.id}.`, c.now);
+  notify(c.db, p.userId, 'bill', 'Bill paid', `${usd(p.amount)} paid to ${biller.name}. Reference ${txn.id}.`, c.now);
   return { payment: p, txn };
 }
 
@@ -775,8 +771,8 @@ const cancelPayment: Handler = (c, { id }) => {
   const u = need(c);
   const p = c.db.billPayments.find((x) => x.id === id && x.userId === u.id);
   if (!p) fail(404, 'PAYMENT_NOT_FOUND', 'We couldn’t find that payment.');
-  if (p!.status !== 'scheduled') fail(409, 'NOT_CANCELLABLE', 'Only scheduled payments can be cancelled.');
-  p!.status = 'cancelled'; p!.updatedAt = c.now; c.dirty = true;
+  if (p!.status !== 'scheduled') fail(409, 'NOT_CANCELLABLE', 'Only scheduled payments can be canceled.');
+  p!.status = 'canceled'; p!.updatedAt = c.now; c.dirty = true;
   return { payment: p };
 };
 
@@ -808,7 +804,7 @@ const statement: Handler = (c, { accountId, month }) => {
   const closing = a.balance - after;
   const opening = closing - rows.reduce((s, t) => s + effect(t), 0);
   return {
-    account: { name: a.name, number: a.number, ifsc: a.ifsc, branch: a.branch }, holder: c.user!.name, address: c.user!.address, month,
+    account: { name: a.name, number: a.number, routing: a.routing, branch: a.branch }, holder: c.user!.name, address: c.user!.address, month,
     opening, closing, totalIn: rows.filter((t) => t.direction === 'credit' && effect(t)).reduce((s, t) => s + t.amount, 0),
     totalOut: rows.filter((t) => t.direction === 'debit' && effect(t)).reduce((s, t) => s + t.amount, 0), rows, generatedAt: c.now,
   };
@@ -882,7 +878,26 @@ const dashboard: Handler = (c) => {
   const recent = c.db.transactions.filter((t) => t.userId === u.id).slice(0, 6);
   const upcoming = listPayments(c, {}).payments.filter((p: any) => p.status === 'scheduled').slice(0, 3);
   const cards = c.db.cards.filter((x) => x.userId === u.id).map(publicCard);
-  return { accounts, recent, upcoming, cards, total: accounts.reduce((s: number, a: any) => s + a.balance, 0), unread: c.db.notifications.filter((n) => n.userId === u.id && !n.read).length };
+  const total = accounts.reduce((s: number, a: any) => s + a.balance, 0);
+  // Last 30 days: daily closing balance (walking back from today) and spending by category.
+  const mine = c.db.transactions.filter((t) => t.userId === u.id && (t.status === 'success' || t.status === 'pending'));
+  const effect = (t: Txn) => (t.direction === 'credit' ? t.amount : -t.amount);
+  const dayEnd = startOfToday(c.now) + DAY;
+  const trend: { date: string; balance: number }[] = [];
+  let bal = total;
+  for (let i = 0; i < 30; i++) {
+    const end = dayEnd - i * DAY;
+    trend.unshift({ date: localDate(end - 1), balance: bal });
+    bal -= mine.filter((t) => t.createdAt >= end - DAY && t.createdAt < end && !t.category.startsWith('Own')).reduce((s, t) => s + effect(t), 0);
+  }
+  const since = dayEnd - 30 * DAY;
+  const window = mine.filter((t) => t.createdAt >= since && t.category !== 'Own transfer');
+  const spendMap: Record<string, number> = {};
+  for (const t of window) if (t.direction === 'debit') spendMap[t.category] = (spendMap[t.category] || 0) + t.amount;
+  const spend = Object.entries(spendMap).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
+  const moneyIn = window.filter((t) => t.direction === 'credit').reduce((s, t) => s + t.amount, 0);
+  const moneyOut = window.filter((t) => t.direction === 'debit').reduce((s, t) => s + t.amount, 0);
+  return { accounts, recent, upcoming, cards, total, trend, spend, moneyIn, moneyOut, unread: c.db.notifications.filter((n) => n.userId === u.id && !n.read).length };
 };
 
 /* ------------------------------------------------------------------ playground */
@@ -914,7 +929,7 @@ const pgBalance: Handler = (c) => {
   const a = c.db.accounts.find((x) => x.id === c.req.body?.accountId);
   if (!a) fail(404, 'ACCOUNT_NOT_FOUND', 'No such account.');
   const amount = parseAmount(c.req.body?.amount ?? '');
-  if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in rupees.', 'amount');
+  if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in dollars.', 'amount');
   a!.balance = amount; c.dirty = true;
   return { account: a };
 };
@@ -922,7 +937,7 @@ const pgLimits: Handler = (c) => {
   const u = c.db.users.find((x) => x.id === c.req.body?.userId);
   if (!u) fail(404, 'USER_NOT_FOUND', 'No such test user.');
   const per = parseAmount(c.req.body?.perTxnLimit ?? ''), daily = parseAmount(c.req.body?.dailyLimit ?? '');
-  if (isNaN(per) || isNaN(daily) || per < r(1) || daily < r(1)) fail(400, 'INVALID_AMOUNT', 'Enter both limits in rupees.');
+  if (isNaN(per) || isNaN(daily) || per < r(1) || daily < r(1)) fail(400, 'INVALID_AMOUNT', 'Enter both limits in dollars.');
   u!.perTxnLimit = per; u!.dailyLimit = daily; c.dirty = true;
   return { ok: true };
 };
@@ -981,13 +996,13 @@ route('GET', '/transactions/export', exportTxns);
 route('GET', '/transactions/:id', getTxn);
 route('POST', '/transfers', prepareTransfer);
 route('POST', '/transfers/confirm', confirmTransfer);
-route('GET', '/beneficiaries', listBens);
-route('POST', '/beneficiaries', addBen);
-route('POST', '/beneficiaries/verify', verifyBen);
-route('POST', '/beneficiaries/:id/verify', startVerifyBen);
-route('PATCH', '/beneficiaries/:id', updateBen);
-route('DELETE', '/beneficiaries/:id', deleteBen);
-route('GET', '/ifsc/:code', lookupIfsc);
+route('GET', '/recipients', listBens);
+route('POST', '/recipients', addBen);
+route('POST', '/recipients/verify', verifyBen);
+route('POST', '/recipients/:id/verify', startVerifyBen);
+route('PATCH', '/recipients/:id', updateBen);
+route('DELETE', '/recipients/:id', deleteBen);
+route('GET', '/routing/:code', lookupRouting);
 route('GET', '/cards', listCards);
 route('POST', '/cards/reveal/verify', revealVerify);
 route('POST', '/cards/:id/freeze', freezeCard);
@@ -1078,7 +1093,7 @@ export async function handle(req: ApiRequest): Promise<ApiResponse> {
         } else if (!open) fail(401, 'SESSION_EXPIRED', 'Your session has ended. Sign in again.');
       } else if (!open) fail(401, 'UNAUTHENTICATED', 'Sign in to continue.');
       const data = await match![2](c, {});
-      out = { status: req.method === 'POST' && /^\/(beneficiaries|billers|tickets)$/.test(req.path) ? 201 : 200, body: { data } };
+      out = { status: req.method === 'POST' && /^\/(recipients|billers|tickets)$/.test(req.path) ? 201 : 200, body: { data } };
     } catch (e) {
       if (e instanceof HttpError) out = { status: e.status, body: { error: { code: e.code, message: e.message, field: e.field, data: e.data } } };
       else { console.error(e); out = { status: 500, body: { error: { code: 'SERVER_ERROR', message: 'Something went wrong on our side. Please try again.' } } }; }

@@ -7,12 +7,12 @@
 | Module | What you can test |
 | --- | --- |
 | Sign in | Validation, wrong password with attempts left, lockout after 3 tries, OTP (two-step), session expiry |
-| Registration | 4-step wizard: identity, contact, password strength, OTP; age, PAN, duplicate-email checks |
+| Registration | 4-step wizard: identity, contact, password strength, OTP; age, SSN, US phone and duplicate-email checks |
 | Forgot password | Email, OTP, new password, password-reuse rule |
 | Dashboard | Totals, account tiles, recent activity, upcoming payments, loading skeletons, empty states |
 | Accounts | Balances, masked/revealed account number, copy actions, recent transactions |
-| Send money | Beneficiary and own-account transfers, review, OTP, success, failure, pending, duplicate warning, limits |
-| Beneficiaries | Add, IFSC lookup, account mismatch, not-found account, OTP verification, unverified cap, edit, delete |
+| Send money | Transfers to recipients (Instant or ACH) and between own accounts, review, OTP, success, failure, pending, duplicate warning, limits |
+| Recipients | Add, routing number lookup, account mismatch, not-found account, OTP verification, unverified cap, edit, delete |
 | Transactions | Search, filters, date range, sort, pagination, page size, detail drawer, CSV export |
 | Cards | Freeze/unfreeze, limits sliders and toggles, reveal number with OTP, report lost and replace, expired/blocked states |
 | Bill payments | Add biller, fetch bill, biller outage, pay with OTP, failure and retry (3 tries), schedule, cancel |
@@ -27,10 +27,10 @@ Password for everyone: `Test@1234`. OTP: `123456`.
 
 | Email | Profile |
 | --- | --- |
-| `aarav@bankofbugs.test` | Everyday customer: 2 accounts, 140 transactions, 3 verified beneficiaries, 2 cards |
-| `nisha@bankofbugs.test` | Brand new: zero balance, no history, every empty state |
-| `priya@bankofbugs.test` | Power user: 540+ transactions, scheduled bills, an expired card, higher limits |
-| `omar@bankofbugs.test` | Low balance, failed and reversed transactions, frozen card, unverified beneficiary |
+| `avery@bankofbugs.test` | Avery Johnson, everyday customer: checking and savings, paychecks and rent, 3 verified recipients, Visa debit and Mastercard credit |
+| `nina@bankofbugs.test` | Brand new: zero balance, no history, every empty state |
+| `paige@bankofbugs.test` | Power user: 540+ transactions, scheduled bills, an expired card, $25,000 / $50,000 limits |
+| `owen@bankofbugs.test` | Low balance ($84.75), failed and reversed transactions, frozen card, unverified recipient |
 | `leo@bankofbugs.test` | Locked account |
 
 ## Magic values (stable forever)
@@ -44,13 +44,13 @@ Password for everyone: `Test@1234`. OTP: `123456`.
 | Amount `777` | Transfer is pending, completes after 60 seconds |
 | Amount `666` | Transfer succeeds, then reverses after 60 seconds |
 | Same payee and amount within 2 minutes | Duplicate-transfer warning |
-| Beneficiary account `00000000` | "We couldn't find this account" |
+| Recipient account `00000000` | "We couldn't find this account" |
 | Biller number ending `00` | Biller not responding |
 | Biller number ending `11` | No bill due |
 | Search `zzz` | No results |
 | 3 wrong passwords | Locked for 15 minutes |
 
-Limits: ₹50,000 per transfer, ₹1,00,000 per day, ₹10,000 to an unverified beneficiary. Sessions expire after 10 idle minutes (configurable in the playground).
+Limits: $5,000 per transfer, $10,000 per day, $1,000 to an unverified recipient. Routing numbers are 9-digit ABA numbers with a valid checksum; Bank of Bugs is `112000134`. Sessions expire after 10 idle minutes (configurable in the playground).
 
 ## Test-friendly by design
 

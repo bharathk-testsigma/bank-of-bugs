@@ -21,18 +21,18 @@ async function loginAs(email: string) {
 (async () => {
   await call('POST', '/playground/reset');
   // --- auth
-  let r = await call('POST', '/auth/login', { email: 'aarav@bankofbugs.test', password: 'nope' });
+  let r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'nope' });
   check('wrong password 401', r.status === 401 && r.error.message.includes('2 attempts left'), r);
-  r = await call('POST', '/auth/login', { email: 'aarav@bankofbugs.test', password: 'nope' });
+  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'nope' });
   check('wrong password 1 left', r.error.message.includes('1 attempt left'), r);
-  r = await call('POST', '/auth/login', { email: 'aarav@bankofbugs.test', password: 'nope' });
+  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'nope' });
   check('third wrong locks', r.status === 423, r);
-  r = await call('POST', '/auth/login', { email: 'aarav@bankofbugs.test', password: 'Test@1234' });
+  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'Test@1234' });
   check('locked even with right password', r.status === 423, r);
-  await call('POST', '/playground/lock', { userId: 'u_aarav', locked: false });
+  await call('POST', '/playground/lock', { userId: 'u_avery', locked: false });
   r = await call('POST', '/auth/login', { email: 'leo@bankofbugs.test', password: 'Test@1234' });
   check('leo locked', r.status === 423 && r.error.message.includes('Contact support'), r);
-  r = await call('POST', '/auth/login', { email: 'aarav@bankofbugs.test', password: 'Test@1234' });
+  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'Test@1234' });
   check('login needs otp', r.data?.otpRequired === true, r);
   const ch = r.data.challenge.id;
   r = await call('POST', '/auth/login/verify', { challengeId: ch, code: '111111' });
@@ -44,57 +44,58 @@ async function loginAs(email: string) {
   token = r.data.token;
   // --- dashboard & accounts
   r = await call('GET', '/dashboard');
-  check('dashboard', r.data.accounts.length === 2 && r.data.total === 12450000 + 5820000, r.data?.total);
+  check('dashboard', r.data.accounts.length === 2 && r.data.total === 685000 + 2450000, r.data?.total);
   const [sav, cur] = r.data.accounts;
   r = await call('GET', '/transactions', undefined, { q: 'zzz' });
   check('zzz empty', r.data.total === 0, r);
   r = await call('GET', '/transactions', undefined, { pageSize: '10', page: '2', sort: 'amount', dir: 'desc' });
   check('paging', r.data.items.length === 10 && r.data.items[0].amount >= r.data.items[9].amount, r.data?.total);
   // --- transfers
-  const bens = (await call('GET', '/beneficiaries')).data.beneficiaries;
-  const asha = bens.find((b: any) => b.name === 'Asha Rao');
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '0.5' });
+  const bens = (await call('GET', '/recipients')).data.recipients;
+  const jordan = bens.find((b: any) => b.name === 'Jordan Lee');
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '0.5' });
   check('min amount', r.error?.code === 'AMOUNT_MIN', r);
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '60000' });
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '6000' });
   check('per txn limit', r.error?.code === 'LIMIT_PER_TXN', r);
-  r = await call('POST', '/transfers', { fromAccountId: cur.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '99999' });
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '7000' });
   check('insufficient', r.error?.code === 'INSUFFICIENT_FUNDS', r);
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '2000', remarks: 'Dinner' });
-  check('prepare ok', r.data?.otpRequired === true && r.data.review.amount === 200000, r);
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '200', remarks: 'Dinner' });
+  check('prepare ok', r.data?.otpRequired === true && r.data.review.amount === 20000, r);
   r = await call('POST', '/transfers/confirm', { challengeId: r.data.challenge.id, code: '123456' });
-  check('confirm success', r.data?.txn?.status === 'success' && r.data.balance === 12450000 - 200000, r);
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '2000' });
+  check('confirm success', r.data?.txn?.status === 'success' && r.data.balance === 685000 - 20000, r);
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '200' });
   check('duplicate', r.error?.code === 'DUPLICATE_TRANSFER', r);
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '13' });
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '13' });
   r = await call('POST', '/transfers/confirm', { challengeId: r.data.challenge.id, code: '123456' });
   check('magic 13 fails', r.error?.code === 'TRANSFER_FAILED' && r.error.data.txn.status === 'failed', r);
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: asha.id, amount: '777' });
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: jordan.id, amount: '777' });
   r = await call('POST', '/transfers/confirm', { challengeId: r.data.challenge.id, code: '123456' });
   check('magic 777 pending', r.data?.txn?.status === 'pending', r);
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'own', toAccountId: cur.id, amount: '1000' });
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'own', toAccountId: cur.id, amount: '100' });
   check('own no otp', r.data?.otpRequired === false, r);
   r = await call('POST', '/transfers/confirm', { challengeId: r.data.challenge.id });
   check('own success', r.data?.txn?.status === 'success', r);
   r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'own', toAccountId: sav.id, amount: '10' });
   check('same account', r.error?.code === 'SAME_ACCOUNT', r);
+  await call('POST', '/playground/balance', { accountId: sav.id, amount: '50000' });
   for (let i = 0; i < 2; i++) {
-    const p = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: bens[1].id, amount: String(45000 + i) });
+    const p = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: bens[1].id, amount: String(4500 + i) });
     await call('POST', '/transfers/confirm', { challengeId: p.data.challenge.id, code: '123456' });
   }
-  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'beneficiary', beneficiaryId: bens[2].id, amount: '20000' });
+  r = await call('POST', '/transfers', { fromAccountId: sav.id, toType: 'recipient', recipientId: bens[2].id, amount: '2000' });
   check('daily limit', r.error?.code === 'LIMIT_DAILY', r);
-  // --- beneficiaries
-  r = await call('POST', '/beneficiaries', { name: 'Test Person', accountNumber: '00000000', confirmAccountNumber: '00000000', ifsc: 'BOBX0001337' });
+  // --- recipients
+  r = await call('POST', '/recipients', { name: 'Test Person', accountNumber: '00000000', confirmAccountNumber: '00000000', routing: '112000134' });
   check('invalid account', r.error?.code === 'ACCOUNT_NOT_FOUND', r);
-  r = await call('POST', '/beneficiaries', { name: 'Test Person', accountNumber: '123456789', confirmAccountNumber: '123456780', ifsc: 'BOBX0001337' });
+  r = await call('POST', '/recipients', { name: 'Test Person', accountNumber: '123456789', confirmAccountNumber: '123456780', routing: '112000134' });
   check('mismatch', r.error?.code === 'ACCOUNT_MISMATCH', r);
-  r = await call('POST', '/beneficiaries', { name: 'Test Person', accountNumber: '123456789', confirmAccountNumber: '123456789', ifsc: 'bad' });
-  check('bad ifsc', r.error?.code === 'INVALID_IFSC', r);
-  r = await call('POST', '/beneficiaries', { name: 'Test Person', accountNumber: '123456789', confirmAccountNumber: '123456789', ifsc: 'NPTR0000420' });
-  check('add ben', r.status === 201 && r.data.beneficiary.verified === false && r.data.beneficiary.bank === 'Null Pointer Bank', r);
-  const newBen = r.data.beneficiary;
-  r = await call('POST', '/beneficiaries/verify', { challengeId: r.data.challenge.id, code: '123456' });
-  check('verify ben', r.data?.beneficiary?.verified === true, r);
+  r = await call('POST', '/recipients', { name: 'Test Person', accountNumber: '123456789', confirmAccountNumber: '123456789', routing: '123456789' });
+  check('bad routing', r.error?.code === 'INVALID_ROUTING', r);
+  r = await call('POST', '/recipients', { name: 'Test Person', accountNumber: '123456789', confirmAccountNumber: '123456789', routing: '221000423' });
+  check('add ben', r.status === 201 && r.data.recipient.verified === false && r.data.recipient.bank === 'Null Pointer Bank', r);
+  const newBen = r.data.recipient;
+  r = await call('POST', '/recipients/verify', { challengeId: r.data.challenge.id, code: '123456' });
+  check('verify ben', r.data?.recipient?.verified === true, r);
   // --- cards
   const cards = (await call('GET', '/cards')).data.cards;
   check('card masked', cards[0].last4.length === 4 && cards[0].number === undefined, cards[0]);
@@ -104,7 +105,7 @@ async function loginAs(email: string) {
   check('freeze twice', r.error?.code === 'ALREADY_FROZEN', r);
   r = await call('POST', `/cards/${cards[0].id}/unfreeze`);
   check('unfreeze', r.data?.card?.status === 'active', r);
-  r = await call('PUT', `/cards/${cards[0].id}/limits`, { daily: 1000000, atm: 2000000, online: true });
+  r = await call('PUT', `/cards/${cards[0].id}/limits`, { daily: 50000, atm: 100000, online: true });
   check('atm over daily', r.error?.code === 'ATM_OVER_DAILY', r);
   r = await call('POST', `/cards/${cards[0].id}/reveal`);
   r = await call('POST', '/cards/reveal/verify', { challengeId: r.data.challenge.id, code: '123456' });
@@ -120,12 +121,13 @@ async function loginAs(email: string) {
   r = await call('POST', `/bills/payments/${failedId}/retry`);
   r = await call('POST', '/bills/confirm', { challengeId: r.data.challenge.id, code: '123456' });
   check('retry fails again', r.error?.code === 'PAYMENT_FAILED', r);
-  r = await call('POST', '/bills/pay', { userBillerId: billers[0].id, accountId: sav.id, amount: '1500' });
+  r = await call('POST', '/bills/pay', { userBillerId: billers[0].id, accountId: sav.id, amount: '150' });
   r = await call('POST', '/bills/confirm', { challengeId: r.data.challenge.id, code: '123456' });
   check('bill paid', r.data?.payment?.status === 'paid', r);
-  r = await call('POST', '/bills/pay', { userBillerId: billers[0].id, accountId: sav.id, amount: '1500', scheduleFor: '2020-01-01' });
+  r = await call('POST', '/bills/pay', { userBillerId: billers[0].id, accountId: sav.id, amount: '150', scheduleFor: '2020-01-01' });
   check('past schedule', r.error?.code === 'INVALID_DATE', r);
   r = await call('POST', '/billers', { billerId: 'volt', consumerNumber: '1111111100' });
+  if (!r.data) console.log('addBiller', JSON.stringify(r));
   r = await call('GET', `/billers/${r.data.biller.id}/bill`);
   check('biller 00 fails', r.error?.code === 'BILLER_UNAVAILABLE', r);
   // --- statements, notifications, tickets
@@ -146,7 +148,7 @@ async function loginAs(email: string) {
   await call('POST', '/playground/expire-session');
   r = await call('GET', '/me');
   check('session expired', r.status === 401 && r.error.code === 'SESSION_EXPIRED', r);
-  await loginAs('aarav@bankofbugs.test');
+  await loginAs('avery@bankofbugs.test');
   await call('PUT', '/playground/config', { failNextCalls: 1 });
   r = await call('GET', '/me');
   check('network failure', r.network === true, r);
@@ -154,18 +156,18 @@ async function loginAs(email: string) {
   check('recovers after', r.status === 200, r);
   // --- register
   token = null;
-  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '2015-01-01', pan: 'ABCDE1234F', email: 'new@x.test', phone: '9876501234', password: 'Good@1234', acceptTerms: true });
+  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '2015-01-01', ssn: '123-45-6789', email: 'new@x.test', phone: '4155550100', password: 'Good@1234', acceptTerms: true });
   check('underage', r.error?.code === 'UNDERAGE', r);
-  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', pan: 'ABCDE1234F', email: 'aarav@bankofbugs.test', phone: '9876501234', password: 'Good@1234', acceptTerms: true });
+  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', ssn: '123-45-6789', email: 'avery@bankofbugs.test', phone: '4155550100', password: 'Good@1234', acceptTerms: true });
   check('email taken', r.error?.code === 'EMAIL_TAKEN', r);
-  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', pan: 'ABCDE1234F', email: 'new@x.test', phone: '9876501234', password: 'Good@1234', confirmPassword: 'Good@1234', acceptTerms: true });
+  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', ssn: '123-45-6789', email: 'new@x.test', phone: '4155550100', password: 'Good@1234', confirmPassword: 'Good@1234', acceptTerms: true });
   r = await call('POST', '/auth/register/verify', { challengeId: r.data.challenge.id, code: '123456' });
   check('registered', !!r.data?.token, r);
   // --- forgot password
   token = null;
   r = await call('POST', '/auth/forgot', { email: 'nobody@x.test' });
   check('forgot unknown', r.error?.code === 'EMAIL_NOT_FOUND', r);
-  r = await call('POST', '/auth/forgot', { email: 'nisha@bankofbugs.test' });
+  r = await call('POST', '/auth/forgot', { email: 'nina@bankofbugs.test' });
   r = await call('POST', '/auth/forgot/verify', { challengeId: r.data.challenge.id, code: '123456' });
   const rt = r.data.resetToken;
   r = await call('POST', '/auth/reset', { resetToken: rt, password: 'Test@1234' });
@@ -174,13 +176,13 @@ async function loginAs(email: string) {
   check('reset ok', r.data?.ok === true, r);
   // --- seeded users sanity
   await call('POST', '/playground/reset');
-  await loginAs('priya@bankofbugs.test');
+  await loginAs('paige@bankofbugs.test');
   r = await call('GET', '/transactions', undefined, { pageSize: '10' });
   check('priya 500+', r.data.total >= 500, r.data?.total);
-  await loginAs('nisha@bankofbugs.test');
+  await loginAs('nina@bankofbugs.test');
   r = await call('GET', '/transactions');
   check('nisha empty', r.data.total === 0, r.data?.total);
-  await loginAs('omar@bankofbugs.test');
+  await loginAs('owen@bankofbugs.test');
   r = await call('GET', '/transactions', undefined, { status: 'reversed' });
   check('omar reversed', r.data.total >= 1, r.data?.total);
   console.log(`\n${passes} passed, ${failures} failed`);

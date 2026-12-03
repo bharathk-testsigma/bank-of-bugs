@@ -3,8 +3,9 @@ import { Eye, Lock, ShieldAlert, Unlock } from 'lucide-react';
 import { api } from '../api/client';
 import { splitError, useDocumentTitle, useLoad } from '../app/hooks';
 import type { CardLimits, PublicCard, PublicChallenge } from '../backend/types';
-import { inr } from '../backend/money';
+import { usd } from '../backend/money';
 import { LogoMark } from '../components/Logo';
+import { HexLattice } from '../components/Visuals';
 import { OtpModal } from '../components/Otp';
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, RadioGroup, Skeleton, StatusBadge, Switch, useToast } from '../components/ui';
 import { LoadError } from './shared';
@@ -13,14 +14,16 @@ function CardVisual({ c, revealed }: { c: PublicCard; revealed?: { number: strin
   const num = revealed ? revealed.number.replace(/(\d{4})(?=\d)/g, '$1 ') : `•••• •••• •••• ${c.last4}`;
   return (
     <div className={'pcard' + (c.kind === 'credit' ? ' pcard--credit' : '') + (c.status !== 'active' ? ' pcard--off' : '')}>
-      <div className="row-between" style={{ position: 'relative', zIndex: 1 }}>
-        <div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 700, fontSize: 13, letterSpacing: '.04em' }}>{c.kind === 'credit' ? 'CREDIT' : 'DEBIT'}</span></div>
-        {c.status !== 'active' && <StatusBadge status={c.status} />}
+      <HexLattice className="pcard__lattice" color="rgba(255,255,255,0.05)" size={18} />
+      <div className="row-between">
+        <div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 600, fontSize: 14 }}>Bank of Bugs</span></div>
+        {c.status !== 'active' ? <StatusBadge status={c.status} /> : <span style={{ fontSize: 13, color: '#CBD5E1', textTransform: 'capitalize' }}>{c.kind}</span>}
       </div>
+      <div className="pcard__chip" aria-hidden="true" />
       <div className="pcard__num" data-testid={`card-${c.last4}-number`}>{num}</div>
       <div className="pcard__meta">
-        <div>Card holder<strong>{c.holder}</strong></div>
-        <div>Expires<strong className="bob-num">{c.expiry}</strong></div>
+        <div>Cardholder<strong>{c.holder}</strong></div>
+        <div>Valid thru<strong className="bob-num">{c.expiry}</strong></div>
         {revealed && <div>CVV<strong className="bob-num" data-testid={`card-${c.last4}-cvv`}>{revealed.cvv}</strong></div>}
         <div className="pcard__net">{c.network}</div>
       </div>
@@ -28,7 +31,7 @@ function CardVisual({ c, revealed }: { c: PublicCard; revealed?: { number: strin
   );
 }
 
-const rupees = (p: number) => Math.round(p / 100);
+const dollars = (c: number) => Math.round(c / 100);
 
 export function CardsPage() {
   useDocumentTitle('Cards');
@@ -92,7 +95,7 @@ export function CardsPage() {
   if (!card) return <><PageHeader title="Cards" /><EmptyState title="No cards" message="You don’t have any cards yet." testId="cards-empty" /></>;
 
   const locked = card.status === 'expired' || card.status === 'blocked';
-  const max = card.kind === 'credit' ? 300000 : 200000;
+  const max = card.kind === 'credit' ? 20000 : 10000;
   return (
     <>
       <PageHeader title="Cards" subtitle="Freeze, set limits and manage your debit and credit cards." />
@@ -133,21 +136,21 @@ export function CardsPage() {
             <div className="stack" aria-disabled={locked}>
               {limitErr && <Alert tone="error" testId="card-limits-error">{limitErr}</Alert>}
               <div>
-                <div className="row-between"><label htmlFor="lim-daily" className="bob-field__label">Daily spending limit</label><span className="bob-num" style={{ fontWeight: 600 }} data-testid="card-limit-daily-value">{inr(limits.daily)}</span></div>
-                <input id="lim-daily" className="range" type="range" min={0} max={max} step={5000} value={rupees(limits.daily)} disabled={locked}
-                  onChange={(e) => setLimits({ ...limits, daily: Number(e.target.value) * 100 })} aria-valuetext={inr(limits.daily)} data-testid="card-limit-daily" />
-                <div className="row-between small text-2"><span>₹0</span><span>{inr(max * 100)}</span></div>
+                <div className="row-between"><label htmlFor="lim-daily" className="bob-field__label">Daily spending limit</label><span className="bob-num" style={{ fontWeight: 600 }} data-testid="card-limit-daily-value">{usd(limits.daily)}</span></div>
+                <input id="lim-daily" className="range" type="range" min={0} max={max} step={100} value={dollars(limits.daily)} disabled={locked}
+                  onChange={(e) => setLimits({ ...limits, daily: Number(e.target.value) * 100 })} aria-valuetext={usd(limits.daily)} data-testid="card-limit-daily" />
+                <div className="row-between small text-2"><span>$0</span><span>{usd(max * 100)}</span></div>
               </div>
               <div>
-                <div className="row-between"><label htmlFor="lim-atm" className="bob-field__label">ATM withdrawal limit</label><span className="bob-num" style={{ fontWeight: 600 }} data-testid="card-limit-atm-value">{inr(limits.atm)}</span></div>
-                <input id="lim-atm" className="range" type="range" min={0} max={100000} step={500} value={rupees(limits.atm)} disabled={locked}
-                  onChange={(e) => setLimits({ ...limits, atm: Number(e.target.value) * 100 })} aria-valuetext={inr(limits.atm)} data-testid="card-limit-atm" />
-                <div className="row-between small text-2"><span>₹0</span><span>₹1,00,000.00</span></div>
+                <div className="row-between"><label htmlFor="lim-atm" className="bob-field__label">ATM withdrawal limit</label><span className="bob-num" style={{ fontWeight: 600 }} data-testid="card-limit-atm-value">{usd(limits.atm)}</span></div>
+                <input id="lim-atm" className="range" type="range" min={0} max={2000} step={20} value={dollars(limits.atm)} disabled={locked}
+                  onChange={(e) => setLimits({ ...limits, atm: Number(e.target.value) * 100 })} aria-valuetext={usd(limits.atm)} data-testid="card-limit-atm" />
+                <div className="row-between small text-2"><span>$0</span><span>$2,000.00</span></div>
               </div>
               <div>
                 <Switch label="Online payments" description="Shopping on websites and apps." checked={limits.online} disabled={locked} onChange={(v) => setLimits({ ...limits, online: v })} testId="card-toggle-online" />
-                <Switch label="International use" description="Payments and withdrawals outside India." checked={limits.international} disabled={locked} onChange={(v) => setLimits({ ...limits, international: v })} testId="card-toggle-international" />
-                <Switch label="Contactless payments" description="Tap to pay up to ₹5,000." checked={limits.contactless} disabled={locked} onChange={(v) => setLimits({ ...limits, contactless: v })} testId="card-toggle-contactless" />
+                <Switch label="International use" description="Payments and withdrawals outside the US." checked={limits.international} disabled={locked} onChange={(v) => setLimits({ ...limits, international: v })} testId="card-toggle-international" />
+                <Switch label="Contactless payments" description="Tap to pay at checkout." checked={limits.contactless} disabled={locked} onChange={(v) => setLimits({ ...limits, contactless: v })} testId="card-toggle-contactless" />
               </div>
             </div>
           )}
@@ -176,7 +179,7 @@ export function CardsPage() {
             setRevealed({ id: card.id, ...r }); setReveal(null);
             toast({ tone: 'info', title: 'Card details shown for 30 seconds' });
           }}
-          onAbort={(m) => { setReveal(null); toast({ tone: 'error', title: 'Cancelled', message: m }); }}
+          onAbort={(m) => { setReveal(null); toast({ tone: 'error', title: 'Canceled', message: m }); }}
           onCancel={() => setReveal(null)} />
       )}
     </>

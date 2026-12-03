@@ -4,7 +4,7 @@ import { ArrowLeftRight, Copy, Eye, EyeOff, FileText, Send } from 'lucide-react'
 import { api } from '../api/client';
 import { fmtDate, useDocumentTitle, useLoad } from '../app/hooks';
 import type { Account, Txn } from '../backend/types';
-import { inr, maskAccount } from '../backend/money';
+import { usd, maskAccount } from '../backend/money';
 import { Button, Card, EmptyState, PageHeader, Skeleton, StatusBadge, useToast } from '../components/ui';
 import { LoadError, TxnDrawer, TxnRow } from './shared';
 
@@ -28,10 +28,10 @@ export function AccountsPage() {
               </>}
             >
               <div className="label">Available balance</div>
-              <div className="acct-tile__bal" data-testid={`account-${a.type}-balance`}>{inr(a.balance)}</div>
+              <div className="acct-tile__bal" data-testid={`account-${a.type}-balance`}>{usd(a.balance)}</div>
               <div className="stat-row" style={{ marginTop: 16 }}>
-                <div className="stat"><div className="small text-2">Money in this month</div><div className="stat__value text-success">+{inr(a.monthIn)}</div></div>
-                <div className="stat"><div className="small text-2">Money out this month</div><div className="stat__value">{'−'}{inr(a.monthOut)}</div></div>
+                <div className="stat"><div className="small text-2">Money in this month</div><div className="stat__value text-success">+{usd(a.monthIn)}</div></div>
+                <div className="stat"><div className="small text-2">Money out this month</div><div className="stat__value">{'−'}{usd(a.monthOut)}</div></div>
               </div>
             </Card>
           ))}
@@ -66,7 +66,7 @@ export function AccountDetailPage() {
       <div className="grid-12">
         <div className="span-5 stack-lg">
           <Card title="Balance" testId="account-balance-card">
-            <div className="acct-tile__bal" style={{ fontSize: 36, lineHeight: '44px' }} data-testid="account-balance">{inr(a.balance)}</div>
+            <div className="acct-tile__bal" style={{ fontSize: 36, lineHeight: '44px' }} data-testid="account-balance">{usd(a.balance)}</div>
             <p className="small text-2">Available now &middot; <StatusBadge status={a.status} testId="account-status" /></p>
           </Card>
           <Card title="Account details" testId="account-details">
@@ -79,8 +79,8 @@ export function AccountDetailPage() {
                 </button>
                 <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Copy account number" onClick={() => copy(a.number, 'Account number')} data-testid="account-number-copy"><Copy size={16} strokeWidth={1.75} aria-hidden /></button>
               </dd>
-              <dt>IFSC</dt><dd className="row" style={{ gap: 4 }}><span className="bob-num" data-testid="account-ifsc">{a.ifsc}</span>
-                <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Copy IFSC" onClick={() => copy(a.ifsc, 'IFSC')} data-testid="account-ifsc-copy"><Copy size={16} strokeWidth={1.75} aria-hidden /></button></dd>
+              <dt>Routing number</dt><dd className="row" style={{ gap: 4 }}><span className="bob-num" data-testid="account-routing">{a.routing}</span>
+                <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Copy routing number" onClick={() => copy(a.routing, 'Routing number')} data-testid="account-routing-copy"><Copy size={16} strokeWidth={1.75} aria-hidden /></button></dd>
               <dt>Type</dt><dd style={{ textTransform: 'capitalize' }}>{a.type}</dd>
               <dt>Branch</dt><dd>{a.branch}</dd>
               <dt>Opened</dt><dd>{fmtDate(a.openedAt)}</dd>

@@ -1,5 +1,5 @@
 // Bank of Bugs — data model shared by the simulated backend and the app.
-// All money is stored in paise (integers) to avoid floating-point errors.
+// All money is stored in cents (integers) to avoid floating-point errors.
 
 export type TxnStatus = 'success' | 'pending' | 'failed' | 'reversed';
 export type Direction = 'debit' | 'credit';
@@ -19,7 +19,7 @@ export interface User {
   name: string;
   phone: string;
   dob: string;
-  pan: string;
+  ssn: string;
   address: string;
   failedLogins: number;
   lockedUntil: number;
@@ -33,10 +33,10 @@ export type PublicUser = Omit<User, 'password'>;
 export interface Account {
   id: string;
   userId: string;
-  type: 'savings' | 'current';
+  type: 'savings' | 'checking';
   name: string;
   number: string;
-  ifsc: string;
+  routing: string;
   branch: string;
   balance: number;
   status: 'active' | 'frozen';
@@ -58,17 +58,17 @@ export interface Txn {
   settleAt?: number;
   reverseAt?: number;
   failureReason?: string;
-  beneficiaryId?: string;
+  recipientId?: string;
   balanceAfter?: number;
 }
 
-export interface Beneficiary {
+export interface Recipient {
   id: string;
   userId: string;
   name: string;
   nickname: string;
   accountNumber: string;
-  ifsc: string;
+  routing: string;
   bank: string;
   verified: boolean;
   createdAt: number;
@@ -81,7 +81,7 @@ export interface Card {
   userId: string;
   accountId: string;
   kind: 'debit' | 'credit';
-  network: 'Visa' | 'RuPay' | 'Mastercard';
+  network: 'Visa' | 'Mastercard';
   number: string;
   cvv: string;
   holder: string;
@@ -109,7 +109,7 @@ export interface BillPayment {
   userBillerId: string;
   accountId: string;
   amount: number;
-  status: 'scheduled' | 'paid' | 'failed' | 'cancelled';
+  status: 'scheduled' | 'paid' | 'failed' | 'canceled';
   scheduledFor?: string;
   attempts: number;
   txnId?: string;
@@ -173,7 +173,7 @@ export interface DB {
   users: User[];
   accounts: Account[];
   transactions: Txn[];
-  beneficiaries: Beneficiary[];
+  recipients: Recipient[];
   cards: Card[];
   userBillers: UserBiller[];
   billPayments: BillPayment[];

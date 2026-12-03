@@ -4,10 +4,11 @@ import { AlertCircle, CheckCircle2, Clock, Download, UserPlus } from 'lucide-rea
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../app/auth';
 import { fmtDateTime, splitError, useDocumentTitle, useLoad } from '../app/hooks';
-import type { Account, Beneficiary, PublicChallenge, Txn } from '../backend/types';
-import { inr, maskAccount, parseAmount } from '../backend/money';
+import type { Account, Recipient, PublicChallenge, Txn } from '../backend/types';
+import { usd, maskAccount, parseAmount } from '../backend/money';
 import { OtpModal } from '../components/Otp';
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, RadioGroup, Select, Skeleton, TextInput } from '../components/ui';
+import { HexLattice } from '../components/Visuals';
 import { downloadFile } from './shared';
 
 type Review = { amount: number; fee: number; from: { name: string; number: string; balance: number }; to: { name: string; detail: string; bank: string }; remarks: string; mode: string };
@@ -19,11 +20,11 @@ export function TransferPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const accts = useLoad(() => api<{ accounts: Account[] }>('GET', '/accounts'));
-  const bens = useLoad(() => api<{ beneficiaries: Beneficiary[] }>('GET', '/beneficiaries'));
+  const bens = useLoad(() => api<{ recipients: Recipient[] }>('GET', '/recipients'));
 
   const [stage, setStage] = useState<Stage>('details');
-  const [toType, setToType] = useState<'beneficiary' | 'own'>(params.get('type') === 'own' ? 'own' : 'beneficiary');
-  const [form, setForm] = useState({ fromAccountId: params.get('from') || '', beneficiaryId: params.get('to') || '', toAccountId: '', amount: params.get('amount') || '', remarks: '', mode: 'IMPS' });
+  const [toType, setToType] = useState<'recipient' | 'own'>(params.get('type') === 'own' ? 'own' : 'recipient');
+  const [form, setForm] = useState({ fromAccountId: params.get('from') || '', recipientId: params.get('to') || '', toAccountId: '', amount: params.get('amount') || '', remarks: '', mode: 'Instant' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,22 +36,23 @@ export function TransferPage() {
   const [result, setResult] = useState<{ txn: Txn; error?: string } | null>(null);
 
   const accounts = accts.data?.accounts || [];
-  const beneficiaries = bens.data?.beneficiaries || [];
+  const recipients = bens.data?.recipients || [];
   useEffect(() => {
     if (!form.fromAccountId && accounts.length) setForm((f) => ({ ...f, fromAccountId: accounts[0].id }));
   }, [accounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const from = accounts.find((a) => a.id === form.fromAccountId);
-  const ben = beneficiaries.find((b) => b.id === form.beneficiaryId);
+  const ben = recipients.find((b) => b.id === form.recipientId);
+  const amountCents = parseAmount(form.amount || '0');
   const ownTargets = useMemo(() => accounts.filter((a) => a.id !== form.fromAccountId), [accounts, form.fromAccountId]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setForm({ ...form, [k]: e.target.value }); setErrors((x) => ({ ...x, [k]: '' })); };
 
   function clientCheck() {
     const e: Record<string, string> = {};
     if (!form.fromAccountId) e.fromAccountId = 'Choose an account to send from.';
-    if (toType === 'beneficiary' && !form.beneficiaryId) e.beneficiaryId = 'Choose who to send money to.';
+    if (toType === 'recipient' && !form.recipientId) e.recipientId = 'Choose who to send money to.';
     if (toType === 'own' && !form.toAccountId) e.toAccountId = 'Choose an account to send to.';
     if (!form.amount.trim()) e.amount = 'Enter an amount.';
-    else if (isNaN(parseAmount(form.amount))) e.amount = 'Enter an amount in rupees, like 2500 or 2500.50.';
+    else if (isNaN(parseAmount(form.amount))) e.amount = 'Enter an amount in dollars, like 250 or 250.50.';
     if (form.remarks.length > 50) e.remarks = 'Keep the note to 50 characters or fewer.';
     return e;
   }
@@ -62,7 +64,7 @@ export function TransferPage() {
     if (Object.values(e).some(Boolean)) return;
     setBusy(true);
     try {
-      const body = { fromAccountId: form.fromAccountId, toType, beneficiaryId: form.beneficiaryId, toAccountId: form.toAccountId, amount: form.amount, remarks: form.remarks, mode: form.mode, confirmDuplicate };
+      const body = { fromAccountId: form.fromAccountId, toType, recipientId: form.recipientId, toAccountId: form.toAccountId, amount: form.amount, remarks: form.remarks, mode: form.mode, confirmDuplicate };
       const r = await api<{ review: Review; challenge: PublicChallenge; otpRequired: boolean }>('POST', '/transfers', body);
       setReview(r.review); setChallenge(r.challenge); setOtpRequired(r.otpRequired); setStage('review'); setDup(null);
       window.scrollTo(0, 0);
@@ -117,7 +119,7 @@ export function TransferPage() {
           <div className="stack" style={{ alignItems: 'center', textAlign: 'center' }}>
             <div className={`receipt-ok is-${tone}`}><Icon size={32} strokeWidth={1.75} aria-hidden /></div>
             <h2 style={{ font: '700 24px/32px var(--font-sans)' }} data-testid="transfer-result-title" role="status">{heading}</h2>
-            <div className="bob-num" style={{ font: '700 36px/44px var(--font-sans)', textDecoration: tone === 'failed' ? 'line-through' : undefined }} data-testid="transfer-result-amount">{inr(t.amount)}</div>
+            <div className="bob-num" style={{ font: '700 36px/44px var(--font-sans)', textDecoration: tone === 'failed' ? 'line-through' : undefined }} data-testid="transfer-result-amount">{usd(t.amount)}</div>
             <p className="text-2">to <strong style={{ color: 'var(--text)' }}>{t.counterparty}</strong></p>
             {result.error && <Alert tone="error" testId="transfer-result-error">{result.error}</Alert>}
             {tone === 'pending' && <Alert tone="warning" testId="transfer-result-pending">The money has left your account and should arrive within a minute. We&rsquo;ll notify you when it completes.</Alert>}
@@ -128,7 +130,7 @@ export function TransferPage() {
               {t.remarks && <><dt>Note</dt><dd>{t.remarks}</dd></>}
             </dl>
             <div className="row" style={{ justifyContent: 'center' }}>
-              {tone !== 'failed' && <Button variant="secondary" icon={Download} testId="transfer-download-receipt" onClick={() => downloadFile(`receipt-${t.id}.txt`, `BANK OF BUGS - TRANSFER RECEIPT\n(Simulated bank. Not a real transaction.)\n\nReference: ${t.id}\nDate: ${fmtDateTime(t.createdAt)}\nTo: ${t.counterparty}\nAmount: INR ${(t.amount / 100).toFixed(2)}\nStatus: ${t.status}\nMethod: ${t.method}\n`, 'text/plain')}>Download receipt</Button>}
+              {tone !== 'failed' && <Button variant="secondary" icon={Download} testId="transfer-download-receipt" onClick={() => downloadFile(`receipt-${t.id}.txt`, `BANK OF BUGS - TRANSFER RECEIPT\n(Simulated bank. Not a real transaction.)\n\nReference: ${t.id}\nDate: ${fmtDateTime(t.createdAt)}\nTo: ${t.counterparty}\nAmount: $${(t.amount / 100).toFixed(2)}\nStatus: ${t.status}\nMethod: ${t.method}\n`, 'text/plain')}>Download receipt</Button>}
               {tone === 'failed' ? <Button onClick={() => reset(true)} testId="transfer-try-again">Try again</Button> : <Button variant="secondary" onClick={() => reset()} testId="transfer-send-another">Send another</Button>}
               <Button variant={tone === 'failed' ? 'secondary' : 'primary'} onClick={() => navigate('/')} testId="transfer-done">Go to dashboard</Button>
             </div>
@@ -145,18 +147,18 @@ export function TransferPage() {
         <PageHeader title="Review transfer" subtitle="Check the details before you send. You can’t cancel a transfer once it’s sent." />
         <Card testId="transfer-review">
           <div className="review">
-            <div className="review__amount"><div className="label">You&rsquo;re sending</div><div className="bob-num" data-testid="review-amount">{inr(review.amount)}</div></div>
+            <div className="review__amount"><div className="label">You&rsquo;re sending</div><div className="bob-num" data-testid="review-amount">{usd(review.amount)}</div></div>
             <dl className="kv">
               <dt>To</dt><dd data-testid="review-to"><strong>{review.to.name}</strong><div className="small text-2">{review.to.bank} {review.to.detail}</div></dd>
-              <dt>From</dt><dd data-testid="review-from">{review.from.name} {review.from.number}<div className="small text-2">Balance after: <span className="bob-num">{inr(review.from.balance - review.amount)}</span></div></dd>
+              <dt>From</dt><dd data-testid="review-from">{review.from.name} {review.from.number}<div className="small text-2">Balance after: <span className="bob-num">{usd(review.from.balance - review.amount)}</span></div></dd>
               <dt>Transfer type</dt><dd data-testid="review-mode">{review.mode}</dd>
-              <dt>Fee</dt><dd className="bob-num" data-testid="review-fee">{inr(review.fee)}</dd>
+              <dt>Fee</dt><dd className="bob-num" data-testid="review-fee">{usd(review.fee)}</dd>
               {review.remarks && <><dt>Note</dt><dd data-testid="review-note">{review.remarks}</dd></>}
             </dl>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: 20 }}>
             <Button variant="secondary" onClick={() => setStage('details')} testId="review-edit">Edit</Button>
-            <Button size="lg" loading={confirming} onClick={onConfirmClick} testId="review-confirm">Send {inr(review.amount)}</Button>
+            <Button size="lg" loading={confirming} onClick={onConfirmClick} testId="review-confirm">Send {usd(review.amount)}</Button>
           </div>
         </Card>
         {challenge && (
@@ -165,7 +167,7 @@ export function TransferPage() {
             title="Confirm with the code we sent you"
             challenge={challenge}
             testId="transfer-otp"
-            confirmLabel={`Confirm and send ${inr(review.amount)}`}
+            confirmLabel={`Confirm and send ${usd(review.amount)}`}
             onVerify={(code) => confirm(code)}
             onAbort={(m) => { setOtpOpen(false); setStage('details'); setFormError(m); }}
             onCancel={() => setOtpOpen(false)}
@@ -178,42 +180,43 @@ export function TransferPage() {
   /* ---------- details ---------- */
   return (
     <>
-      <PageHeader title="Send money" subtitle="Transfer to a saved beneficiary or between your own accounts." />
+      <PageHeader title="Send money" subtitle="Transfer to a saved recipient or between your own accounts." />
       {formError && <div style={{ marginBottom: 16 }}><Alert tone="error" testId="transfer-error" onDismiss={() => setFormError(null)}>{formError}</Alert></div>}
+      <div className="transfer-grid">
       <Card testId="transfer-form-card">
         <form className="stack-lg" onSubmit={(e) => { e.preventDefault(); prepare(); }} noValidate data-testid="transfer-form">
           <Select label="From" value={form.fromAccountId} onChange={set('fromAccountId')} error={errors.fromAccountId} testId="transfer-from" required
-            options={accounts.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${inr(a.balance)}` }))}
-            hint={from ? `Available balance: ${inr(from.balance)}` : undefined} />
+            options={accounts.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${usd(a.balance)}` }))}
+            hint={from ? `Available balance: ${usd(from.balance)}` : undefined} />
 
           <RadioGroup label="To" name="toType" inline value={toType} onChange={(v) => { setToType(v); setErrors({}); }} testId="transfer-to-type"
-            options={[{ value: 'beneficiary', label: 'A saved beneficiary' }, { value: 'own', label: 'Between my accounts', disabled: accounts.length < 2 }]} />
+            options={[{ value: 'recipient', label: 'A saved recipient' }, { value: 'own', label: 'Between my accounts', disabled: accounts.length < 2 }]} />
 
-          {toType === 'beneficiary' ? (
-            bens.loading && !bens.data ? <Skeleton variant="text" lines={1} /> : beneficiaries.length === 0 ? (
-              <EmptyState icon={UserPlus} title="No beneficiaries yet" message="Add someone before you send them money." actions={<Button onClick={() => navigate('/beneficiaries?add=1')} testId="transfer-add-beneficiary-empty">Add a beneficiary</Button>} testId="transfer-no-beneficiaries" />
+          {toType === 'recipient' ? (
+            bens.loading && !bens.data ? <Skeleton variant="text" lines={1} /> : recipients.length === 0 ? (
+              <EmptyState icon={UserPlus} title="No recipients yet" message="Add someone before you send them money." actions={<Button onClick={() => navigate('/recipients?add=1')} testId="transfer-add-recipient-empty">Add a recipient</Button>} testId="transfer-no-recipients" />
             ) : (
               <div className="stack" style={{ gap: 8 }}>
-                <Select label="Beneficiary" placeholder="Choose a beneficiary" value={form.beneficiaryId} onChange={set('beneficiaryId')} error={errors.beneficiaryId} testId="transfer-beneficiary" required
-                  options={beneficiaries.map((b) => ({ value: b.id, label: `${b.name}${b.nickname ? ` (${b.nickname})` : ''} · ${b.bank} ${maskAccount(b.accountNumber)}${b.verified ? '' : ' · Unverified'}` }))} />
-                {ben && !ben.verified && <Alert tone="warning" testId="transfer-unverified-warning">{ben.name} isn&rsquo;t verified yet, so you can send up to ₹10,000.00. <Link to="/beneficiaries">Verify them</Link> to send more.</Alert>}
-                <Link to="/beneficiaries?add=1" data-testid="transfer-add-beneficiary">+ Add a new beneficiary</Link>
+                <Select label="Recipient" placeholder="Choose a recipient" value={form.recipientId} onChange={set('recipientId')} error={errors.recipientId} testId="transfer-recipient" required
+                  options={recipients.map((b) => ({ value: b.id, label: `${b.name}${b.nickname ? ` (${b.nickname})` : ''} · ${b.bank} ${maskAccount(b.accountNumber)}${b.verified ? '' : ' · Unverified'}` }))} />
+                {ben && !ben.verified && <Alert tone="warning" testId="transfer-unverified-warning">{ben.name} isn&rsquo;t verified yet, so you can send up to $1,000.00. <Link to="/recipients">Verify them</Link> to send more.</Alert>}
+                <Link to="/recipients?add=1" data-testid="transfer-add-recipient">+ Add a new recipient</Link>
               </div>
             )
           ) : (
             <Select label="To account" placeholder="Choose an account" value={form.toAccountId} onChange={set('toAccountId')} error={errors.toAccountId} testId="transfer-to-account" required
-              options={ownTargets.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${inr(a.balance)}` }))} />
+              options={ownTargets.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${usd(a.balance)}` }))} />
           )}
 
           <div className="form-grid">
-            <TextInput label="Amount (₹)" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={set('amount')} error={errors.amount} testId="transfer-amount" required
-              hint={toType === 'beneficiary' ? 'Up to ₹50,000.00 per transfer and ₹1,00,000.00 a day.' : 'Moves instantly between your accounts.'} />
+            <TextInput label="Amount ($)" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={set('amount')} error={errors.amount} testId="transfer-amount" required
+              hint={toType === 'recipient' ? 'Up to $5,000.00 per transfer and $10,000.00 a day.' : 'Moves instantly between your accounts.'} />
             <TextInput label="Note (optional)" value={form.remarks} onChange={set('remarks')} error={errors.remarks} maxLength={60} testId="transfer-note" hint={`${form.remarks.length}/50 characters`} />
           </div>
 
-          {toType === 'beneficiary' && (
-            <RadioGroup label="Transfer type" name="mode" inline value={form.mode as 'IMPS' | 'NEFT'} onChange={(v) => setForm({ ...form, mode: v })} testId="transfer-mode"
-              options={[{ value: 'IMPS', label: 'IMPS', description: 'Instant, any time' }, { value: 'NEFT', label: 'NEFT', description: 'Within 2 hours' }]} />
+          {toType === 'recipient' && (
+            <RadioGroup label="Transfer type" name="mode" inline value={form.mode as 'Instant' | 'ACH'} onChange={(v) => setForm({ ...form, mode: v })} testId="transfer-mode"
+              options={[{ value: 'Instant', label: 'Instant', description: 'Arrives in seconds, any day' }, { value: 'ACH', label: 'Standard ACH', description: '1 to 3 business days' }]} />
           )}
 
           <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -222,6 +225,20 @@ export function TransferPage() {
           </div>
         </form>
       </Card>
+      <aside className="summary" aria-label="Transfer summary" data-testid="transfer-summary">
+        <HexLattice className="summary__lattice" color="rgba(255,255,255,0.05)" size={22} />
+        <div className="small" style={{ color: 'var(--on-navy-2)' }}>You&rsquo;re sending</div>
+        <div className="summary__amount" data-testid="summary-amount">{usd(isNaN(amountCents) ? 0 : amountCents)}</div>
+        <dl>
+          <dt>To</dt><dd data-testid="summary-to">{toType === 'own' ? (ownTargets.find((a) => a.id === form.toAccountId)?.name || 'Choose an account') : (ben?.name || 'Choose a recipient')}</dd>
+          <dt>From</dt><dd>{from ? `${from.name} ${maskAccount(from.number)}` : '\u2014'}</dd>
+          <dt>Arrives</dt><dd>{toType === 'own' || form.mode === 'Instant' ? 'In seconds' : '1 to 3 business days'}</dd>
+          <dt>Fee</dt><dd>$0.00</dd>
+          <dt>Balance after</dt><dd data-testid="summary-balance-after" style={{ color: from && !isNaN(amountCents) && amountCents > from.balance ? '#FCA5A5' : undefined }}>{from ? usd(from.balance - (isNaN(amountCents) ? 0 : amountCents)) : '\u2014'}</dd>
+        </dl>
+        <p className="summary__muted">{toType === 'recipient' ? 'Limits: $5,000.00 per transfer, $10,000.00 a day.' : 'Moves instantly between your own accounts.'}</p>
+      </aside>
+      </div>
       <Modal open={!!dup} title="Send this again?" onClose={() => setDup(null)} testId="duplicate-modal"
         footer={<><Button variant="secondary" onClick={() => setDup(null)} testId="duplicate-cancel">Don&rsquo;t send</Button><Button onClick={() => prepare(true)} loading={busy} testId="duplicate-confirm">Yes, send again</Button></>}>
         <p data-testid="duplicate-message">{dup}</p>

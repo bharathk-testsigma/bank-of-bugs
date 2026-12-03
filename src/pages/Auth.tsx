@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../app/auth';
 import { splitError, useDocumentTitle } from '../app/hooks';
+import { PHONE_RULE, validSsn } from '../backend/money';
 import type { PublicChallenge, PublicUser } from '../backend/types';
 import { LogoMark, Wordmark } from '../components/Logo';
+import { HexLattice } from '../components/Visuals';
 import { OtpPanel } from '../components/Otp';
 import { Alert, Button, Checkbox, PasswordInput, TextInput } from '../components/ui';
 
@@ -13,12 +15,28 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth">
       <section className="auth__brand" aria-hidden="true">
+        <HexLattice className="auth__lattice" color="rgba(255,255,255,0.05)" size={30} />
         <div className="row"><LogoMark size={40} /><Wordmark size={20} /></div>
         <div>
           <h2>Every transaction has a test.</h2>
           <p>A complete digital bank built for testing: real flows, real rules, real failures. No real money ever moves.</p>
+          <div className="auth__scene">
+            <div className="pcard">
+              <HexLattice className="pcard__lattice" color="rgba(255,255,255,0.05)" size={18} />
+              <div className="row-between"><div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 600, fontSize: 14 }}>Bank of Bugs</span></div><span style={{ fontSize: 13, color: '#CBD5E1' }}>Debit</span></div>
+              <div className="pcard__chip" />
+              <div className="pcard__num">&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; 4217</div>
+              <div className="pcard__meta"><div>Cardholder<strong>Avery Johnson</strong></div><div>Valid thru<strong>09/29</strong></div><div className="pcard__net">Visa</div></div>
+            </div>
+            <div className="auth__receipt">
+              <div className="row" style={{ gap: 10, marginBottom: 10 }}><span className="receipt-ok is-success" style={{ width: 32, height: 32, margin: 0 }}><CheckCircle2 size={18} strokeWidth={2} /></span><strong>Money sent</strong></div>
+              <div className="row-between"><span className="text-2">To</span><span>Jordan Lee</span></div>
+              <div className="row-between" style={{ marginTop: 4 }}><span className="text-2">Amount</span><span className="bob-num" style={{ fontWeight: 600 }}>$250.00</span></div>
+              <div className="row-between" style={{ marginTop: 4 }}><span className="text-2">Reference</span><span className="bob-num">BOB20001042</span></div>
+            </div>
+          </div>
         </div>
-        <div className="row small" style={{ color: 'var(--on-navy-2)' }}><ShieldCheck size={18} strokeWidth={1.75} />Simulated banking. Data stays in this browser.</div>
+        <div className="row small" style={{ color: 'var(--on-navy-2)' }}><ShieldCheck size={18} strokeWidth={1.75} />Simulated banking. Your data stays in this browser.</div>
       </section>
       <main className="auth__panel" id="main">
         <div className="auth__box">
@@ -102,7 +120,7 @@ export function LoginPage() {
       </form>
       <div className="demo-creds" data-testid="login-demo-users">
         <strong>Test users</strong> (password <code>Test@1234</code>, OTP <code>123456</code>):<br />
-        <code>aarav@bankofbugs.test</code> everyday customer &middot; <code>nisha@bankofbugs.test</code> brand new &middot; <code>priya@bankofbugs.test</code> 500+ transactions &middot; <code>omar@bankofbugs.test</code> low balance, failures &middot; <code>leo@bankofbugs.test</code> locked.
+        <code>avery@bankofbugs.test</code> everyday customer, <code>nina@bankofbugs.test</code> brand new, <code>paige@bankofbugs.test</code> 500+ transactions, <code>owen@bankofbugs.test</code> low balance and failures, <code>leo@bankofbugs.test</code> locked.
         <div style={{ marginTop: 6 }}><Link to="/playground" data-testid="login-playground-link">Open the testing playground</Link></div>
       </div>
     </AuthFrame>
@@ -110,20 +128,20 @@ export function LoginPage() {
 }
 
 /* ---------------------------------------------------------------- Register */
-type Reg = { name: string; dob: string; pan: string; email: string; phone: string; password: string; confirmPassword: string; acceptTerms: boolean };
-const STEP_FIELDS: (keyof Reg)[][] = [['name', 'dob', 'pan'], ['email', 'phone'], ['password', 'confirmPassword', 'acceptTerms']];
+type Reg = { name: string; dob: string; ssn: string; email: string; phone: string; password: string; confirmPassword: string; acceptTerms: boolean };
+const STEP_FIELDS: (keyof Reg)[][] = [['name', 'dob', 'ssn'], ['email', 'phone'], ['password', 'confirmPassword', 'acceptTerms']];
 
 function validateStep(step: number, f: Reg): Record<string, string> {
   const e: Record<string, string> = {};
   if (step === 0) {
-    if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(f.name.trim())) e.name = 'Enter your full name as it appears on your PAN card.';
+    if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(f.name.trim())) e.name = 'Enter your full legal name.';
     if (!f.dob) e.dob = 'Enter your date of birth.';
     else if ((Date.now() - Date.parse(f.dob)) / (365.25 * 86400000) < 18) e.dob = 'You must be 18 or older to open an account.';
-    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(f.pan.trim().toUpperCase())) e.pan = 'Enter a valid PAN, like ABCDE1234F.';
+    if (!validSsn(f.ssn)) e.ssn = 'Enter a valid Social Security number, like 123-45-6789.';
   }
   if (step === 1) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'Enter a valid email address, like name@example.com.';
-    if (!/^[6-9]\d{9}$/.test(f.phone.trim())) e.phone = 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9.';
+    if (!PHONE_RULE.test(f.phone.replace(/\D/g, ''))) e.phone = 'Enter a 10-digit US mobile number, like (415) 555-0142.';
   }
   if (step === 2) {
     if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(f.password)) e.password = 'Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol.';
@@ -138,7 +156,7 @@ export function RegisterPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [f, setF] = useState<Reg>({ name: '', dob: '', pan: '', email: '', phone: '', password: '', confirmPassword: '', acceptTerms: false });
+  const [f, setF] = useState<Reg>({ name: '', dob: '', ssn: '', email: '', phone: '', password: '', confirmPassword: '', acceptTerms: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -162,7 +180,7 @@ export function RegisterPage() {
     if (step < 2) { setStep(step + 1); return; }
     setBusy(true);
     try {
-      const r = await api<{ challenge: PublicChallenge }>('POST', '/auth/register', { ...f, pan: f.pan.toUpperCase() });
+      const r = await api<{ challenge: PublicChallenge }>('POST', '/auth/register', f);
       setChallenge(r.challenge); setStep(3);
     } catch (err) {
       const s = splitError(err);
@@ -187,7 +205,7 @@ export function RegisterPage() {
           {step === 0 && <>
             <TextInput label="Full name" autoComplete="name" value={f.name} onChange={set('name')} error={errors.name} testId="register-name" required />
             <TextInput label="Date of birth" type="date" value={f.dob} onChange={set('dob')} error={errors.dob} hint="You must be 18 or older." testId="register-dob" required max={new Date().toISOString().slice(0, 10)} />
-            <TextInput label="PAN" value={f.pan} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} error={errors.pan} hint="10 characters, like ABCDE1234F." maxLength={10} testId="register-pan" required />
+            <TextInput label="Social Security number" inputMode="numeric" autoComplete="off" value={f.ssn} onChange={(e) => setF({ ...f, ssn: e.target.value })} error={errors.ssn} hint="9 digits, like 123-45-6789. Use a test number: this bank is simulated." maxLength={11} testId="register-ssn" required />
           </>}
           {step === 1 && <>
             <TextInput label="Email address" type="email" autoComplete="email" value={f.email} onChange={set('email')} error={errors.email} testId="register-email" required />

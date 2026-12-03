@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { useAuth } from '../app/auth';
 import { fmtDate, splitError, useDocumentTitle } from '../app/hooks';
 import type { PublicChallenge, PublicUser } from '../backend/types';
-import { inr, maskEmail, maskPhone } from '../backend/money';
+import { formatPhone, usd, maskEmail, maskPhone } from '../backend/money';
 import { OtpModal } from '../components/Otp';
 import { Alert, Button, Card, Modal, PageHeader, PasswordInput, RadioGroup, Switch, TextArea, TextInput, useToast } from '../components/ui';
 
@@ -51,7 +51,7 @@ export function ProfilePage() {
             <TextArea label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} error={errors.address} rows={3} maxLength={200} testId="profile-address" hint="Used on your statements." />
             <dl className="kv">
               <dt>Date of birth</dt><dd data-testid="profile-dob">{fmtDate(Date.parse(user.dob))}</dd>
-              <dt>PAN</dt><dd className="bob-num" data-testid="profile-pan">{user.pan.slice(0, 2)}&bull;&bull;&bull;&bull;&bull;&bull;{user.pan.slice(-2)}</dd>
+              <dt>Social Security number</dt><dd className="bob-num" data-testid="profile-ssn">{user.ssn}</dd>
               <dt>Customer since</dt><dd>{fmtDate(user.createdAt)}</dd>
             </dl>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -64,10 +64,10 @@ export function ProfilePage() {
           <div className="stack">
             <div className="row-between"><div className="row"><Mail size={20} strokeWidth={1.75} aria-hidden /><div><div className="small text-2">Email</div><strong data-testid="profile-email">{user.email}</strong></div></div>
               <Button size="sm" variant="secondary" onClick={() => setContact({ field: 'email', value: '' })} testId="profile-change-email">Change</Button></div>
-            <div className="row-between"><div className="row"><Phone size={20} strokeWidth={1.75} aria-hidden /><div><div className="small text-2">Mobile</div><strong className="bob-num" data-testid="profile-phone">+91 {user.phone}</strong></div></div>
+            <div className="row-between"><div className="row"><Phone size={20} strokeWidth={1.75} aria-hidden /><div><div className="small text-2">Mobile</div><strong className="bob-num" data-testid="profile-phone">{formatPhone(user.phone)}</strong></div></div>
               <Button size="sm" variant="secondary" onClick={() => setContact({ field: 'phone', value: '' })} testId="profile-change-phone">Change</Button></div>
             <hr style={{ border: 0, borderTop: '1px solid var(--border)', width: '100%' }} />
-            <div className="small text-2">Transfer limits: {inr(user.perTxnLimit)} per transfer, {inr(user.dailyLimit)} a day.</div>
+            <div className="small text-2">Transfer limits: {usd(user.perTxnLimit)} per transfer, {usd(user.dailyLimit)} a day.</div>
           </div>
         </Card>
       </div>

@@ -4,7 +4,7 @@ import { CalendarClock, CheckCircle2, Plus, RefreshCw, Trash2, Zap } from 'lucid
 import { api, ApiError } from '../api/client';
 import { fmtDateTime, splitError, useDocumentTitle, useLoad } from '../app/hooks';
 import type { Account, Biller, PublicChallenge, UserBiller } from '../backend/types';
-import { inr, maskAccount, parseAmount } from '../backend/money';
+import { usd, maskAccount, parseAmount } from '../backend/money';
 import { OtpModal } from '../components/Otp';
 import { Alert, Button, Card, Column, Drawer, EmptyState, Modal, PageHeader, RadioGroup, Select, Skeleton, Spinner, StatusBadge, Table, Tabs, TextInput, useToast } from '../components/ui';
 import { LoadError } from './shared';
@@ -12,7 +12,7 @@ import { LoadError } from './shared';
 type MyBiller = UserBiller & { biller: Biller };
 type Bill = { amount: number; dueDate: string; billNumber: string; period: string; customerName: string } | null;
 type Payment = { id: string; status: string; amount: number; scheduledFor?: string; attempts: number; nickname: string; billerName: string; updatedAt: number; failureReason?: string; txnId?: string };
-const CATS: Record<string, string> = { electricity: 'Electricity', water: 'Water', mobile: 'Mobile postpaid', broadband: 'Broadband', gas: 'Gas', dth: 'DTH / TV' };
+const CATS: Record<string, string> = { electricity: 'Electric', water: 'Water', mobile: 'Mobile phone', broadband: 'Internet', gas: 'Gas', dth: 'TV' };
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const in90 = () => new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
 
@@ -61,7 +61,7 @@ export function BillsPage() {
     const errs: Record<string, string> = {};
     if (!form.accountId) errs.accountId = 'Choose an account to pay from.';
     if (!form.amount.trim()) errs.amount = 'Enter an amount.';
-    else if (isNaN(parseAmount(form.amount))) errs.amount = 'Enter an amount in rupees, like 1240 or 1240.50.';
+    else if (isNaN(parseAmount(form.amount))) errs.amount = 'Enter an amount in dollars, like 124 or 124.50.';
     if (form.when === 'later' && !form.date) errs.scheduleFor = 'Choose a date.';
     setErrors(errs);
     if (Object.keys(errs).length || !sel) return;
@@ -69,7 +69,7 @@ export function BillsPage() {
     try {
       const r = await api<any>('POST', '/bills/pay', { userBillerId: sel.id, accountId: form.accountId, amount: form.amount, scheduleFor: form.when === 'later' ? form.date : undefined });
       if (r.scheduled) {
-        toast({ tone: 'success', title: 'Payment scheduled', message: `${inr(r.payment.amount)} to ${sel.biller.name} on ${form.date}.` });
+        toast({ tone: 'success', title: 'Payment scheduled', message: `${usd(r.payment.amount)} to ${sel.biller.name} on ${form.date}.` });
         setOutcome({ ok: true, message: `Scheduled for ${form.date}. You can cancel it any time before then from the Scheduled tab.` });
         payments.reload(true);
       } else setOtp({ challenge: r.challenge, amount: r.review.amount });
@@ -83,7 +83,7 @@ export function BillsPage() {
     try {
       const r = await api<{ payment: Payment; txn: { id: string } }>('POST', '/bills/confirm', { challengeId: otp!.challenge.id, code });
       setOtp(null);
-      setOutcome({ ok: true, message: `${inr(r.payment.amount)} paid to ${(sel?.biller.name || 'the biller').replace(/\.$/, '')}.`, ref: r.txn.id });
+      setOutcome({ ok: true, message: `${usd(r.payment.amount)} paid to ${(sel?.biller.name || 'the biller').replace(/\.$/, '')}.`, ref: r.txn.id });
       payments.reload(true); accts.reload(true);
     } catch (err) {
       const e = err as ApiError;
@@ -129,7 +129,7 @@ export function BillsPage() {
   }
   async function cancelPayment() {
     if (!cancelId) return;
-    try { await api('POST', `/bills/payments/${cancelId.id}/cancel`); toast({ tone: 'success', title: 'Scheduled payment cancelled' }); setCancelId(null); payments.reload(true); }
+    try { await api('POST', `/bills/payments/${cancelId.id}/cancel`); toast({ tone: 'success', title: 'Scheduled payment canceled' }); setCancelId(null); payments.reload(true); }
     catch (e) { toast({ tone: 'error', title: 'Couldn’t cancel', message: splitError(e).message }); }
   }
 
@@ -138,9 +138,9 @@ export function BillsPage() {
   const history = (payments.data?.payments || []).filter((p) => p.status !== 'scheduled');
   const payCols: Column<Payment>[] = [
     { key: 'biller', label: 'Biller', render: (p) => <div><strong>{p.nickname}</strong><div className="small text-2">{p.billerName}</div></div> },
-    { key: 'when', label: tab === 'scheduled' ? 'Pay on' : 'Updated', render: (p) => p.scheduledFor && p.status === 'scheduled' ? new Date(p.scheduledFor + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : fmtDateTime(p.updatedAt) },
+    { key: 'when', label: tab === 'scheduled' ? 'Pay on' : 'Updated', render: (p) => p.scheduledFor && p.status === 'scheduled' ? new Date(p.scheduledFor + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : fmtDateTime(p.updatedAt) },
     { key: 'status', label: 'Status', render: (p) => <div><StatusBadge status={p.status} testId={`payment-${p.id}-status`} />{p.failureReason && p.status === 'failed' && <div className="small text-error" style={{ marginTop: 4 }}>{p.failureReason}</div>}</div> },
-    { key: 'amount', label: 'Amount', numeric: true, render: (p) => <span style={{ fontWeight: 600 }}>{inr(p.amount)}</span> },
+    { key: 'amount', label: 'Amount', numeric: true, render: (p) => <span style={{ fontWeight: 600 }}>{usd(p.amount)}</span> },
     { key: 'act', label: 'Actions', render: (p) => p.status === 'scheduled' ? <Button size="sm" variant="secondary" onClick={() => setCancelId(p)} testId={`payment-${p.id}-cancel`}>Cancel</Button>
         : p.status === 'failed' && p.attempts < 3 ? <Button size="sm" icon={RefreshCw} onClick={() => retry(p.id, p.amount)} testId={`payment-${p.id}-retry`}>Try again</Button>
         : p.status === 'failed' ? <span className="small text-2">No retries left</span> : <span className="small text-2 bob-num">{p.txnId}</span> },
@@ -179,8 +179,8 @@ export function BillsPage() {
                     {!bill.loading && bill.message && <Alert tone="info" testId="bill-none-due">{bill.message} You can still pay an amount of your choice.</Alert>}
                     {!bill.loading && bill.data && (
                       <div className="stat-row" data-testid="bill-details">
-                        <div className="stat"><div className="small text-2">Amount due</div><div className="stat__value" data-testid="bill-amount">{inr(bill.data.amount)}</div></div>
-                        <div className="stat"><div className="small text-2">Due date</div><div className="stat__value" data-testid="bill-due">{new Date(bill.data.dueDate + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div></div>
+                        <div className="stat"><div className="small text-2">Amount due</div><div className="stat__value" data-testid="bill-amount">{usd(bill.data.amount)}</div></div>
+                        <div className="stat"><div className="small text-2">Due date</div><div className="stat__value" data-testid="bill-due">{new Date(bill.data.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div></div>
                         <div className="stat"><div className="small text-2">Bill for</div><div className="stat__value" style={{ fontSize: 16 }}>{bill.data.period}</div></div>
                       </div>
                     )}
@@ -191,14 +191,14 @@ export function BillsPage() {
                       <form className="stack" onSubmit={pay} noValidate data-testid="bill-form">
                         <div className="form-grid">
                           <Select label="Pay from" value={form.accountId} onChange={(e) => setForm({ ...form, accountId: e.target.value })} error={errors.accountId} testId="bill-account"
-                            options={(accts.data?.accounts || []).map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${inr(a.balance)}` }))} />
-                          <TextInput label="Amount (₹)" inputMode="decimal" value={form.amount} onChange={(e) => { setForm({ ...form, amount: e.target.value }); setErrors({}); }} error={errors.amount} testId="bill-amount-input" hint={bill.data ? 'Prefilled from your bill. You can change it.' : 'Enter the amount to pay.'} />
+                            options={(accts.data?.accounts || []).map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${usd(a.balance)}` }))} />
+                          <TextInput label="Amount ($)" inputMode="decimal" value={form.amount} onChange={(e) => { setForm({ ...form, amount: e.target.value }); setErrors({}); }} error={errors.amount} testId="bill-amount-input" hint={bill.data ? 'Prefilled from your bill. You can change it.' : 'Enter the amount to pay.'} />
                         </div>
                         <RadioGroup label="When" name="when" inline value={form.when} onChange={(v) => setForm({ ...form, when: v })} testId="bill-when"
                           options={[{ value: 'now', label: 'Pay now' }, { value: 'later', label: 'Schedule for later' }]} />
                         {form.when === 'later' && <TextInput label="Pay on" type="date" min={tomorrow()} max={in90()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} error={errors.scheduleFor} hint="Between tomorrow and 90 days from now." testId="bill-date" />}
                         <div className="row" style={{ justifyContent: 'flex-end' }}>
-                          <Button type="submit" loading={busy} icon={form.when === 'later' ? CalendarClock : CheckCircle2} testId="bill-pay">{form.when === 'later' ? 'Schedule payment' : `Pay ${form.amount && !isNaN(parseAmount(form.amount)) ? inr(parseAmount(form.amount)) : ''}`}</Button>
+                          <Button type="submit" loading={busy} icon={form.when === 'later' ? CalendarClock : CheckCircle2} testId="bill-pay">{form.when === 'later' ? 'Schedule payment' : `Pay ${form.amount && !isNaN(parseAmount(form.amount)) ? usd(parseAmount(form.amount)) : ''}`}</Button>
                         </div>
                       </form>
                     )}
@@ -224,21 +224,21 @@ export function BillsPage() {
           <Select label="Biller" placeholder={add.category ? 'Choose a biller' : 'Choose a category first'} disabled={!add.category} value={add.billerId} onChange={(e) => setAdd({ ...add, billerId: e.target.value })} error={addErr.billerId} testId="biller-company"
             options={(catalog.data?.billers || []).filter((b) => b.category === add.category).map((b) => ({ value: b.id, label: b.name }))} />
           {def && <TextInput label={def.fieldLabel} value={add.consumerNumber} onChange={(e) => setAdd({ ...add, consumerNumber: e.target.value.toUpperCase() })} error={addErr.consumerNumber} hint={def.fieldHint} testId="biller-consumer" required />}
-          {def && <TextInput label="Nickname (optional)" value={add.nickname} onChange={(e) => setAdd({ ...add, nickname: e.target.value })} error={addErr.nickname} maxLength={30} hint="For example, Home electricity." testId="biller-nickname" />}
+          {def && <TextInput label="Nickname (optional)" value={add.nickname} onChange={(e) => setAdd({ ...add, nickname: e.target.value })} error={addErr.nickname} maxLength={30} hint="For example, Home electric." testId="biller-nickname" />}
         </form>
       </Drawer>
 
       {otp && (
-        <OtpModal open title="Confirm your payment" challenge={otp.challenge} testId="bill-otp" confirmLabel={`Pay ${inr(otp.amount)}`}
+        <OtpModal open title="Confirm your payment" challenge={otp.challenge} testId="bill-otp" confirmLabel={`Pay ${usd(otp.amount)}`}
           onVerify={confirmPay} onAbort={(m) => { setOtp(null); setOutcome({ ok: false, message: m }); }} onCancel={() => setOtp(null)} />
       )}
       <Modal open={!!removeId} destructive title={`Remove ${removeId?.nickname}?`} onClose={() => setRemoveId(null)} testId="biller-remove-modal"
         footer={<><Button variant="secondary" onClick={() => setRemoveId(null)} testId="biller-remove-cancel">Keep</Button><Button variant="danger" onClick={removeBiller} testId="biller-remove-confirm">Remove</Button></>}>
-        Any scheduled payments to this biller will be cancelled. Past payments stay in your history.
+        Any scheduled payments to this biller will be canceled. Past payments stay in your history.
       </Modal>
       <Modal open={!!cancelId} destructive title="Cancel this scheduled payment?" onClose={() => setCancelId(null)} testId="payment-cancel-modal"
         footer={<><Button variant="secondary" onClick={() => setCancelId(null)} testId="payment-cancel-keep">Keep it</Button><Button variant="danger" onClick={cancelPayment} testId="payment-cancel-confirm">Cancel payment</Button></>}>
-        {cancelId && <>{inr(cancelId.amount)} to {cancelId.nickname} won&rsquo;t be paid on {cancelId.scheduledFor}.</>}
+        {cancelId && <>{usd(cancelId.amount)} to {cancelId.nickname} won&rsquo;t be paid on {cancelId.scheduledFor}.</>}
       </Modal>
     </>
   );

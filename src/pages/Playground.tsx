@@ -6,12 +6,12 @@ import { api, setToken, transportMode } from '../api/client';
 import { useAuth } from '../app/auth';
 import { fmtTime, splitError, useDocumentTitle, useLoad } from '../app/hooks';
 import type { LogEntry, PlaygroundConfig, PublicUser } from '../backend/types';
-import { inr } from '../backend/money';
+import { usd } from '../backend/money';
 import { Alert, Button, Card, Modal, Select, StatusBadge, Switch, TextInput, useToast } from '../components/ui';
 
 type State = { config: PlaygroundConfig; users: { id: string; email: string; name: string; locked: boolean; perTxnLimit: number; dailyLimit: number }[]; accounts: { id: string; userId: string; name: string; number: string; balance: number }[]; sessions: { userId: string; lastActive: number }[]; log: LogEntry[] };
 const OUTCOMES = [{ value: 'auto', label: 'Automatic (magic amounts)' }, { value: 'success', label: 'Always succeed' }, { value: 'failed', label: 'Always fail' }, { value: 'pending', label: 'Always pending (settles in 60s)' }, { value: 'reversed', label: 'Succeed, then reverse in 60s' }];
-const ROLES: Record<string, string> = { u_aarav: 'Everyday customer', u_nisha: 'Brand new, empty', u_leo: 'Locked account', u_priya: '500+ transactions', u_omar: 'Low balance, failures' };
+const ROLES: Record<string, string> = { u_avery: 'Everyday customer', u_nina: 'Brand new, empty', u_leo: 'Locked account', u_paige: '500+ transactions', u_owen: 'Low balance, failures' };
 
 export function PlaygroundPage() {
   useDocumentTitle('Testing playground');
@@ -20,7 +20,7 @@ export function PlaygroundPage() {
   const { signIn, refresh, user } = useAuth();
   const { data, reload, setData } = useLoad(() => api<State>('GET', '/playground/state'));
   const [bal, setBal] = useState({ accountId: '', amount: '' });
-  const [lim, setLim] = useState({ userId: 'u_aarav', perTxnLimit: '50000', dailyLimit: '100000' });
+  const [lim, setLim] = useState({ userId: 'u_avery', perTxnLimit: '5000', dailyLimit: '10000' });
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -126,18 +126,18 @@ export function PlaygroundPage() {
           <Card className="span-6" title="Set a balance" testId="pg-balance">
             <form className="stack" onSubmit={(e) => { e.preventDefault(); run('bal', () => api('POST', '/playground/balance', bal), 'Balance updated'); }}>
               <Select label="Account" placeholder="Choose an account" value={bal.accountId} onChange={(e) => setBal({ ...bal, accountId: e.target.value })} testId="pg-balance-account"
-                options={(data?.accounts || []).map((a) => ({ value: a.id, label: `${data?.users.find((u) => u.id === a.userId)?.name} · ${a.name} ${a.number} · ${inr(a.balance)}` }))} />
-              <TextInput label="New balance (₹)" inputMode="decimal" value={bal.amount} onChange={(e) => setBal({ ...bal, amount: e.target.value })} testId="pg-balance-amount" />
+                options={(data?.accounts || []).map((a) => ({ value: a.id, label: `${data?.users.find((u) => u.id === a.userId)?.name} · ${a.name} ${a.number} · ${usd(a.balance)}` }))} />
+              <TextInput label="New balance ($)" inputMode="decimal" value={bal.amount} onChange={(e) => setBal({ ...bal, amount: e.target.value })} testId="pg-balance-amount" />
               <div><Button type="submit" disabled={!bal.accountId || !bal.amount} loading={busy === 'bal'} testId="pg-balance-save">Set balance</Button></div>
             </form>
           </Card>
           <Card className="span-6" title="Transfer limits" testId="pg-limits">
             <form className="stack" onSubmit={(e) => { e.preventDefault(); run('lim', () => api('POST', '/playground/limits', lim), 'Limits updated'); }}>
               <Select label="User" value={lim.userId} onChange={(e) => { const u = data?.users.find((x) => x.id === e.target.value); setLim({ userId: e.target.value, perTxnLimit: String((u?.perTxnLimit || 0) / 100), dailyLimit: String((u?.dailyLimit || 0) / 100) }); }} testId="pg-limits-user"
-                options={(data?.users || []).map((u) => ({ value: u.id, label: `${u.name} · ${inr(u.perTxnLimit)} per transfer, ${inr(u.dailyLimit)} a day` }))} />
+                options={(data?.users || []).map((u) => ({ value: u.id, label: `${u.name} · ${usd(u.perTxnLimit)} per transfer, ${usd(u.dailyLimit)} a day` }))} />
               <div className="form-grid">
-                <TextInput label="Per transfer (₹)" inputMode="decimal" value={lim.perTxnLimit} onChange={(e) => setLim({ ...lim, perTxnLimit: e.target.value })} testId="pg-limits-per" />
-                <TextInput label="Per day (₹)" inputMode="decimal" value={lim.dailyLimit} onChange={(e) => setLim({ ...lim, dailyLimit: e.target.value })} testId="pg-limits-daily" />
+                <TextInput label="Per transfer ($)" inputMode="decimal" value={lim.perTxnLimit} onChange={(e) => setLim({ ...lim, perTxnLimit: e.target.value })} testId="pg-limits-per" />
+                <TextInput label="Per day ($)" inputMode="decimal" value={lim.dailyLimit} onChange={(e) => setLim({ ...lim, dailyLimit: e.target.value })} testId="pg-limits-daily" />
               </div>
               <div><Button type="submit" loading={busy === 'lim'} testId="pg-limits-save">Save limits</Button></div>
             </form>
@@ -162,8 +162,8 @@ export function PlaygroundPage() {
           <Card className="span-5" title="Magic values" subtitle="Stable forever. Safe to hard-code in tests." testId="pg-magic">
             <table className="bob-table">
               <tbody>
-                {[['OTP 123456', 'Always correct'], ['OTP 000000', 'Always expired'], ['Any other OTP', 'Wrong; 3 strikes cancels'], ['Amount ₹13', 'Transfer or bill fails after OTP'], ['Amount ₹777', 'Transfer pending, completes in 60s'], ['Amount ₹666', 'Transfer succeeds, reverses in 60s'],
-                  ['Same payee + amount < 2 min', 'Duplicate warning'], ['Account 00000000', 'Beneficiary not found'], ['Biller number ends 00', 'Biller not responding'], ['Biller number ends 11', 'No bill due'], ['Search “zzz”', 'No results'], ['3 wrong passwords', 'Locked for 15 minutes']].map(([k, v]) => (
+                {[['OTP 123456', 'Always correct'], ['OTP 000000', 'Always expired'], ['Any other OTP', 'Wrong; 3 strikes cancels'], ['Amount $13', 'Transfer or bill fails after OTP'], ['Amount $777', 'Transfer pending, completes in 60s'], ['Amount $666', 'Transfer succeeds, reverses in 60s'],
+                  ['Same payee + amount < 2 min', 'Duplicate warning'], ['Account 00000000', 'Recipient not found'], ['Biller number ends 00', 'Biller not responding'], ['Biller number ends 11', 'No bill due'], ['Search “zzz”', 'No results'], ['3 wrong passwords', 'Locked for 15 minutes']].map(([k, v]) => (
                   <tr key={k}><td><span className="code-chip">{k}</span></td><td>{v}</td></tr>
                 ))}
               </tbody>
@@ -173,7 +173,7 @@ export function PlaygroundPage() {
       </main>
       <Modal open={resetOpen} destructive title="Reset all data?" onClose={() => setResetOpen(false)} testId="pg-reset-modal"
         footer={<><Button variant="secondary" onClick={() => setResetOpen(false)} testId="pg-reset-cancel">Cancel</Button><Button variant="danger" loading={busy === 'reset'} onClick={() => run('reset', async () => { await api('POST', '/playground/reset'); setToken(null); await refresh(); setResetOpen(false); }, 'All data reset to the seed')} testId="pg-reset-confirm">Reset everything</Button></>}>
-        Every balance, transaction, beneficiary and setting goes back to the original seed data. Users registered in this browser are removed and everyone is signed out.
+        Every balance, transaction, recipient and setting goes back to the original seed data. Users registered in this browser are removed and everyone is signed out.
       </Modal>
     </div>
   );

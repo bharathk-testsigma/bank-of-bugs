@@ -5,32 +5,32 @@ import { api } from '../api/client';
 import { fmtDate, useDocumentTitle, useLoad } from '../app/hooks';
 import { textPdf } from '../app/pdf';
 import type { Account, Txn } from '../backend/types';
-import { inr, maskAccount } from '../backend/money';
+import { usd, maskAccount } from '../backend/money';
 import { Alert, Button, Column, EmptyState, Modal, PageHeader, Select, StatusBadge, Table, useToast } from '../components/ui';
 import { downloadFile, LoadError } from './shared';
 
 type Month = { month: string; count: number; partial: boolean };
-type Statement = { account: { name: string; number: string; ifsc: string; branch: string }; holder: string; address: string; month: string; opening: number; closing: number; totalIn: number; totalOut: number; rows: Txn[]; generatedAt: number };
-const monthLabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-const plain = (p: number) => (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type Statement = { account: { name: string; number: string; routing: string; branch: string }; holder: string; address: string; month: string; opening: number; closing: number; totalIn: number; totalOut: number; rows: Txn[]; generatedAt: number };
+const monthLabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const plain = (p: number) => (p / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function toPdf(s: Statement) {
   const pad = (v: string, n: number) => (v.length > n ? v.slice(0, n - 1) + '.' : v).padEnd(n);
   const lines = [
     '**BANK OF BUGS - ACCOUNT STATEMENT', 'Simulated bank for testing. Not a real statement.', '',
     `Account holder : ${s.holder}`, `Address        : ${s.address || '-'}`, `Account        : ${s.account.name} ${s.account.number}`,
-    `IFSC / Branch  : ${s.account.ifsc} / ${s.account.branch}`, `Period         : ${monthLabel(s.month)}`, '',
-    `Opening balance: INR ${plain(s.opening)}`, `Money in       : INR ${plain(s.totalIn)}`, `Money out      : INR ${plain(s.totalOut)}`, `Closing balance: INR ${plain(s.closing)}`, '',
-    '**' + pad('Date', 12) + pad('Description', 32) + pad('Reference', 13) + pad('Status', 10) + 'Amount (INR)'.padStart(15),
+    `Routing number : ${s.account.routing}`, `Branch         : ${s.account.branch}`, `Period         : ${monthLabel(s.month)}`, '',
+    `Opening balance: USD ${plain(s.opening)}`, `Money in       : USD ${plain(s.totalIn)}`, `Money out      : USD ${plain(s.totalOut)}`, `Closing balance: USD ${plain(s.closing)}`, '',
+    '**' + pad('Date', 12) + pad('Description', 32) + pad('Reference', 13) + pad('Status', 10) + 'Amount (USD)'.padStart(15),
     '-'.repeat(84),
-    ...(s.rows.length ? s.rows.map((t) => pad(new Date(t.createdAt).toLocaleDateString('en-IN'), 12) + pad(t.counterparty, 32) + pad(t.id, 13) + pad(t.status, 10) + ((t.direction === 'credit' ? '+' : '-') + plain(t.amount)).padStart(15)) : ['No transactions in this period.']),
-    '-'.repeat(84), '', `Generated ${new Date(s.generatedAt).toLocaleString('en-IN')}`,
+    ...(s.rows.length ? s.rows.map((t) => pad(new Date(t.createdAt).toLocaleDateString('en-US'), 12) + pad(t.counterparty, 32) + pad(t.id, 13) + pad(t.status, 10) + ((t.direction === 'credit' ? '+' : '-') + plain(t.amount)).padStart(15)) : ['No transactions in this period.']),
+    '-'.repeat(84), '', `Generated ${new Date(s.generatedAt).toLocaleString('en-US')}`,
   ];
   return textPdf(lines, { title: `Statement ${s.month} ${maskAccount(s.account.number)}` });
 }
 function toCsv(s: Statement) {
   const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-  return ['Date,Description,Reference,Category,Status,Direction,Amount (INR)', ...s.rows.map((t) => [new Date(t.createdAt).toISOString(), esc(t.counterparty), t.id, esc(t.category), t.status, t.direction, (t.amount / 100).toFixed(2)].join(',')),
+  return ['Date,Description,Reference,Category,Status,Direction,Amount (USD)', ...s.rows.map((t) => [new Date(t.createdAt).toISOString(), esc(t.counterparty), t.id, esc(t.category), t.status, t.direction, (t.amount / 100).toFixed(2)].join(',')),
     '', `Opening balance,,,,,,${(s.opening / 100).toFixed(2)}`, `Closing balance,,,,,,${(s.closing / 100).toFixed(2)}`].join('\n');
 }
 
@@ -65,7 +65,7 @@ export function StatementsPage() {
 
   const cols: Column<Month>[] = [
     { key: 'month', label: 'Month', render: (m) => <div><strong>{monthLabel(m.month)}</strong>{m.partial && <div className="small text-2">Month to date</div>}</div> },
-    { key: 'count', label: 'Transactions', numeric: true, render: (m) => m.count.toLocaleString('en-IN') },
+    { key: 'count', label: 'Transactions', numeric: true, render: (m) => m.count.toLocaleString('en-US') },
     { key: 'act', label: 'Download', render: (m) => (
       <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
         <Button size="sm" variant="ghost" onClick={() => open(m)} loading={busy === m.month + 'view'} testId={`statement-${m.month}-view`}>View</Button>
@@ -93,16 +93,16 @@ export function StatementsPage() {
         {view && (
           <div className="stack" style={{ color: 'var(--text)' }}>
             <div className="stat-row">
-              <div className="stat"><div className="small text-2">Opening</div><div className="stat__value" data-testid="statement-opening">{inr(view.opening)}</div></div>
-              <div className="stat"><div className="small text-2">Money in</div><div className="stat__value text-success">+{inr(view.totalIn)}</div></div>
-              <div className="stat"><div className="small text-2">Money out</div><div className="stat__value">{'−'}{inr(view.totalOut)}</div></div>
-              <div className="stat"><div className="small text-2">Closing</div><div className="stat__value" data-testid="statement-closing">{inr(view.closing)}</div></div>
+              <div className="stat"><div className="small text-2">Opening</div><div className="stat__value" data-testid="statement-opening">{usd(view.opening)}</div></div>
+              <div className="stat"><div className="small text-2">Money in</div><div className="stat__value text-success">+{usd(view.totalIn)}</div></div>
+              <div className="stat"><div className="small text-2">Money out</div><div className="stat__value">{'−'}{usd(view.totalOut)}</div></div>
+              <div className="stat"><div className="small text-2">Closing</div><div className="stat__value" data-testid="statement-closing">{usd(view.closing)}</div></div>
             </div>
             {view.rows.length === 0 ? <Alert tone="info" testId="statement-no-txns">No transactions in this month.</Alert> : (
               <div style={{ maxHeight: 320, overflow: 'auto' }}>
                 <table className="bob-table" data-testid="statement-rows">
                   <thead><tr><th>Date</th><th>Description</th><th>Status</th><th className="is-num">Amount</th></tr></thead>
-                  <tbody>{view.rows.map((t) => <tr key={t.id}><td>{fmtDate(t.createdAt)}</td><td>{t.counterparty}</td><td><StatusBadge status={t.status} /></td><td className="is-num"><span className={t.direction === 'credit' ? 'bob-table__credit' : 'bob-table__debit'}>{t.direction === 'credit' ? '+' : '−'}{inr(t.amount)}</span></td></tr>)}</tbody>
+                  <tbody>{view.rows.map((t) => <tr key={t.id}><td>{fmtDate(t.createdAt)}</td><td>{t.counterparty}</td><td><StatusBadge status={t.status} /></td><td className="is-num"><span className={t.direction === 'credit' ? 'bob-table__credit' : 'bob-table__debit'}>{t.direction === 'credit' ? '+' : '−'}{usd(t.amount)}</span></td></tr>)}</tbody>
                 </table>
               </div>
             )}

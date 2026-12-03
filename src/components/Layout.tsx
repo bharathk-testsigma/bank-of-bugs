@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../app/auth';
 import { LogoMark, Wordmark } from './Logo';
+import { HexLattice } from './Visuals';
 import { Drawer } from './ui';
 
 const I = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const;
@@ -13,7 +14,7 @@ export const NAV = [
   { to: '/', label: 'Dashboard', icon: Home, id: 'dashboard' },
   { to: '/accounts', label: 'Accounts', icon: Wallet, id: 'accounts' },
   { to: '/transfer', label: 'Send money', icon: Send, id: 'transfer' },
-  { to: '/beneficiaries', label: 'Beneficiaries', icon: Users, id: 'beneficiaries' },
+  { to: '/recipients', label: 'Recipients', icon: Users, id: 'recipients' },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, id: 'transactions' },
   { to: '/cards', label: 'Cards', icon: CreditCard, id: 'cards' },
   { to: '/bills', label: 'Bill payments', icon: Zap, id: 'bills' },
@@ -86,6 +87,7 @@ export function AppShell() {
     <div className="shell">
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <aside className="sidebar" aria-label="Main navigation">
+        <HexLattice className="sidebar__lattice" color="rgba(255,255,255,0.06)" size={22} />
         <Link to="/" className="sidebar__brand" data-testid="brand-home"><LogoMark size={34} /><Wordmark /></Link>
         <nav aria-label="Primary"><NavItems /></nav>
         <div className="sidebar__foot">Bank of Bugs is a simulated bank for testing. No real money moves.</div>

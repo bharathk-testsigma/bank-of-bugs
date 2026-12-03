@@ -4,7 +4,7 @@ import { Download, SearchX } from 'lucide-react';
 import { api } from '../api/client';
 import { fmtDateTime, useDocumentTitle, useLoad } from '../app/hooks';
 import type { Account, Txn } from '../backend/types';
-import { inr, maskAccount } from '../backend/money';
+import { usd, maskAccount } from '../backend/money';
 import { Button, Column, EmptyState, PageHeader, Pagination, SearchField, Select, StatusBadge, Table, TextInput, useToast } from '../components/ui';
 import { downloadFile, LoadError, TxnDrawer } from './shared';
 
@@ -43,9 +43,9 @@ export function TransactionsPage() {
     try {
       const r = await api<{ items: Txn[] }>('GET', '/transactions/export', undefined, query);
       const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-      const lines = ['Reference,Date,Description,Category,Method,Direction,Amount (INR),Status,Note', ...r.items.map((t) => [t.id, new Date(t.createdAt).toISOString(), esc(t.counterparty), esc(t.category), t.method, t.direction, (t.amount / 100).toFixed(2), t.status, esc(t.remarks || '')].join(','))];
+      const lines = ['Reference,Date,Description,Category,Method,Direction,Amount (USD),Status,Note', ...r.items.map((t) => [t.id, new Date(t.createdAt).toISOString(), esc(t.counterparty), esc(t.category), t.method, t.direction, (t.amount / 100).toFixed(2), t.status, esc(t.remarks || '')].join(','))];
       downloadFile(`bank-of-bugs-transactions-${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n'));
-      toast({ tone: 'success', title: 'Export ready', message: `${r.items.length.toLocaleString('en-IN')} transactions downloaded as CSV.` });
+      toast({ tone: 'success', title: 'Export ready', message: `${r.items.length.toLocaleString('en-US')} transactions downloaded as CSV.` });
     } catch (e: any) { toast({ tone: 'error', title: 'Export failed', message: e.message }); }
     finally { setExporting(false); }
   }
@@ -54,7 +54,7 @@ export function TransactionsPage() {
     { key: 'date', label: 'Date', sortable: true, render: (t) => <span style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(t.createdAt)}</span> },
     { key: 'desc', label: 'Description', render: (t) => <div><strong>{t.counterparty}</strong><div className="small text-2"><span className="bob-num">{t.id}</span> &middot; {t.category} &middot; {t.method}</div></div> },
     { key: 'status', label: 'Status', render: (t) => <StatusBadge status={t.status} testId={`txn-row-${t.id}-status`} /> },
-    { key: 'amount', label: 'Amount', numeric: true, sortable: true, render: (t) => <span className={t.direction === 'credit' ? 'bob-table__credit' : 'bob-table__debit'} style={{ textDecoration: t.status === 'failed' || t.status === 'reversed' ? 'line-through' : undefined }} data-testid={`txn-row-${t.id}-amount`}>{t.direction === 'credit' ? '+' : '−'}{inr(t.amount)}</span> },
+    { key: 'amount', label: 'Amount', numeric: true, sortable: true, render: (t) => <span className={t.direction === 'credit' ? 'bob-table__credit' : 'bob-table__debit'} style={{ textDecoration: t.status === 'failed' || t.status === 'reversed' ? 'line-through' : undefined }} data-testid={`txn-row-${t.id}-amount`}>{t.direction === 'credit' ? '+' : '−'}{usd(t.amount)}</span> },
   ];
 
   return (
@@ -81,7 +81,7 @@ export function TransactionsPage() {
         {error && <LoadError message={error.message} onRetry={reload} testId="txn-error" />}
         <Table caption="Transactions" columns={cols} rows={data?.items || []} rowKey={(t) => t.id} loading={loading} loadingRows={Number(get('pageSize', '10'))} testId="txn-table"
           sort={sort} onSort={(key, dir) => update({ sort: key, dir, page: '' })}
-          onRowClick={(t) => setOpenId(t.id)} rowLabel={(t) => `${t.counterparty}, ${inr(t.amount)}, ${t.status}. Open details`}
+          onRowClick={(t) => setOpenId(t.id)} rowLabel={(t) => `${t.counterparty}, ${usd(t.amount)}, ${t.status}. Open details`}
           empty={filtered
             ? <EmptyState icon={SearchX} title={get('q') ? `No transactions match “${get('q')}”` : 'No transactions match these filters'} message="Check the spelling or clear the filters." actions={<Button variant="secondary" onClick={() => { setQ(''); setParams(new URLSearchParams(), { replace: true }); }} testId="txn-empty-clear">Clear filters</Button>} testId="txn-no-results" />
             : <EmptyState title="No transactions yet" message="Money you send and receive will show up here." testId="txn-empty" />} />

@@ -6,7 +6,7 @@ import { AppShell, PublicOnly } from './components/Layout';
 import { EmptyState, ToastProvider } from './components/ui';
 import { AccountDetailPage, AccountsPage } from './pages/Accounts';
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './pages/Auth';
-import { BeneficiariesPage } from './pages/Beneficiaries';
+import { RecipientsPage } from './pages/Recipients';
 import { BillsPage } from './pages/Bills';
 import { CardsPage } from './pages/Cards';
 import { DashboardPage } from './pages/Dashboard';
@@ -48,7 +48,7 @@ export default function App() {
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="accounts/:id" element={<AccountDetailPage />} />
               <Route path="transfer" element={<TransferPage />} />
-              <Route path="beneficiaries" element={<BeneficiariesPage />} />
+              <Route path="recipients" element={<RecipientsPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="cards" element={<CardsPage />} />
               <Route path="bills" element={<BillsPage />} />

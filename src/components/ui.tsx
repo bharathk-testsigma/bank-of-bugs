@@ -7,7 +7,7 @@ import {
   Eye, EyeOff, Inbox, Info, Search, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { inr } from '../backend/money';
+import { usd } from '../backend/money';
 
 const ICON = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const;
 const cx = (...xs: unknown[]) => xs.filter((x) => typeof x === 'string' && x).join(' ');
@@ -379,7 +379,7 @@ export function Alert({ tone = 'info', title, children, actions, onDismiss, test
 const STATUS: Record<string, [string, string]> = {
   success: ['Success', 'success'], completed: ['Completed', 'success'], failed: ['Failed', 'error'], pending: ['Pending', 'pending'],
   processing: ['Processing', 'info'], reversed: ['Reversed', 'neutral'], scheduled: ['Scheduled', 'info'], paid: ['Paid', 'success'],
-  cancelled: ['Cancelled', 'neutral'], active: ['Active', 'success'], frozen: ['Frozen', 'info'], blocked: ['Blocked', 'error'],
+  canceled: ['Canceled', 'neutral'], active: ['Active', 'success'], frozen: ['Frozen', 'info'], blocked: ['Blocked', 'error'],
   expired: ['Expired', 'neutral'], verified: ['Verified', 'success'], unverified: ['Unverified', 'warning'], open: ['Open', 'info'],
   in_progress: ['In progress', 'pending'], resolved: ['Resolved', 'success'], locked: ['Locked', 'error'],
 };
@@ -425,7 +425,7 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
 /* ---------------- Data ---------------- */
 export function Money({ paise, signed, direction, className, testId }: { paise: number; signed?: boolean; direction?: 'credit' | 'debit'; className?: string; testId?: string }) {
   const sign = signed && direction ? (direction === 'credit' ? '+' : '−') : '';
-  return <span className={cx('bob-num', signed && direction === 'credit' && 'text-success', className)} data-testid={testId}>{sign}{inr(paise)}</span>;
+  return <span className={cx('bob-num', signed && direction === 'credit' && 'text-success', className)} data-testid={testId}>{sign}{usd(paise)}</span>;
 }
 
 export interface Column<R> { key: string; label: string; numeric?: boolean; sortable?: boolean; render?: (row: R) => React.ReactNode; className?: string; }
@@ -482,7 +482,7 @@ export function Pagination({ page, pageSize, total, onChange, testId }: { page: 
   const from = total ? (page - 1) * pageSize + 1 : 0, to = Math.min(page * pageSize, total);
   const nums: number[] = [];
   for (let n = 1; n <= pages; n++) if (n === 1 || n === pages || Math.abs(n - page) <= 1) nums.push(n);
-  const fmt = (n: number) => n.toLocaleString('en-IN');
+  const fmt = (n: number) => n.toLocaleString('en-US');
   let last = 0;
   return (
     <nav className="bob-pager" aria-label="Pagination" data-testid={testId}>
@@ -529,7 +529,7 @@ export function Tabs({ tabs, active, onChange, testId, label }: { tabs: { id: st
             refs.current[j]?.focus(); onChange(tabs[j].id);
           }}
         >
-          {t.label}{t.count !== undefined && <span className="bob-tab__count">{t.count.toLocaleString('en-IN')}</span>}
+          {t.label}{t.count !== undefined && <span className="bob-tab__count">{t.count.toLocaleString('en-US')}</span>}
         </button>
       ))}
     </div>
