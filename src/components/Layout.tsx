@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeftRight, Bell, CreditCard, FileText, HelpCircle, Home, LogOut, Menu as MenuIcon, Send, Settings, User, Users, Wallet, Zap,
+} from 'lucide-react';
+import { useAuth } from '../app/auth';
+import { LogoMark, Wordmark } from './Logo';
+import { Drawer } from './ui';
+
+const I = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const;
+
+export const NAV = [
+  { to: '/', label: 'Dashboard', icon: Home, id: 'dashboard' },
+  { to: '/accounts', label: 'Accounts', icon: Wallet, id: 'accounts' },
+  { to: '/transfer', label: 'Send money', icon: Send, id: 'transfer' },
+  { to: '/beneficiaries', label: 'Beneficiaries', icon: Users, id: 'beneficiaries' },
+  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, id: 'transactions' },
+  { to: '/cards', label: 'Cards', icon: CreditCard, id: 'cards' },
+  { to: '/bills', label: 'Bill payments', icon: Zap, id: 'bills' },
+  { to: '/statements', label: 'Statements', icon: FileText, id: 'statements' },
+];
+const NAV2 = [
+  { to: '/support', label: 'Help & support', icon: HelpCircle, id: 'support' },
+  { to: '/settings', label: 'Settings', icon: Settings, id: 'settings' },
+];
+
+function NavItems({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <>
+      <ul className="nav-list">
+        {NAV.map((n) => (
+          <li key={n.to}><NavLink to={n.to} end={n.to === '/'} className="nav-item" data-testid={`nav-${n.id}`} onClick={onNavigate}><n.icon {...I} />{n.label}</NavLink></li>
+        ))}
+      </ul>
+      <div className="nav-sep" role="separator" />
+      <ul className="nav-list">
+        {NAV2.map((n) => (
+          <li key={n.to}><NavLink to={n.to} className="nav-item" data-testid={`nav-${n.id}`} onClick={onNavigate}><n.icon {...I} />{n.label}</NavLink></li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function UserMenu() {
+  const { user, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  if (!user) return null;
+  const initials = user.name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  return (
+    <div className="user-menu" ref={ref}>
+      <button type="button" className="user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="user-menu">
+        <span className="avatar" aria-hidden="true">{initials}</span>
+        <span className="user-name">{user.name.split(' ')[0]}</span>
+      </button>
+      {open && (
+        <div className="menu" role="menu" data-testid="user-menu-list">
+          <div className="menu__head"><strong>{user.name}</strong><div className="small text-2">{user.email}</div></div>
+          <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} data-testid="menu-profile"><User {...I} size={18} />Profile</Link>
+          <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} data-testid="menu-settings"><Settings {...I} size={18} />Settings</Link>
+          <button role="menuitem" type="button" onClick={async () => { setOpen(false); await signOut('You’ve signed out.'); navigate('/login'); }} data-testid="menu-logout"><LogOut {...I} size={18} />Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AppShell() {
+  const { user, ready, unread } = useAuth();
+  const loc = useLocation();
+  const [more, setMore] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  if (!ready) return <div className="content" role="status" aria-label="Loading" />;
+  if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  return (
+    <div className="shell">
+      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
+      <aside className="sidebar" aria-label="Main navigation">
+        <Link to="/" className="sidebar__brand" data-testid="brand-home"><LogoMark size={34} /><Wordmark /></Link>
+        <nav aria-label="Primary"><NavItems /></nav>
+        <div className="sidebar__foot">Bank of Bugs is a simulated bank for testing. No real money moves.</div>
+      </aside>
+      <div className="main">
+        <header className="topbar">
+          <Link to="/" className="topbar__brand" aria-label="Bank of Bugs home"><LogoMark size={28} variant="light" /><span>Bank of Bugs</span></Link>
+          <div className="grow" />
+          <NavLink to="/notifications" className="icon-btn" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="nav-notifications">
+            <Bell {...I} />{unread > 0 && <span className="dot-count" data-testid="notifications-unread">{unread > 99 ? '99+' : unread}</span>}
+          </NavLink>
+          <UserMenu />
+        </header>
+        <main id="main" className="content" tabIndex={-1}><Outlet /></main>
+      </div>
+      <nav className="bottom-nav" aria-label="Mobile">
+        <NavLink to="/" end data-testid="mnav-dashboard"><Home {...I} />Home</NavLink>
+        <NavLink to="/accounts" data-testid="mnav-accounts"><Wallet {...I} />Accounts</NavLink>
+        <NavLink to="/transfer" data-testid="mnav-transfer"><Send {...I} />Send</NavLink>
+        <NavLink to="/cards" data-testid="mnav-cards"><CreditCard {...I} />Cards</NavLink>
+        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" data-testid="mnav-more"><MenuIcon {...I} />More</button>
+      </nav>
+      <Drawer open={more} title="Menu" onClose={() => setMore(false)} testId="mobile-menu">
+        <nav aria-label="All sections" className="mobile-nav-list"><NavItems onNavigate={() => setMore(false)} /></nav>
+      </Drawer>
+    </div>
+  );
+}
+
+export function PublicOnly({ children }: { children: React.ReactNode }) {
+  const { user, ready } = useAuth();
+  if (!ready) return null;
+  if (user) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+

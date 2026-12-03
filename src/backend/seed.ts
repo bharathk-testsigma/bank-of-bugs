@@ -1,7 +1,7 @@
 // Deterministic seed data. Same input, same bank, every time: tests can hard-code these values.
 import type { Account, Beneficiary, BillPayment, Biller, Card, DB, Notification, Ticket, Txn, User, UserBiller, PlaygroundConfig } from './types';
 
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 /** Every seeded record is dated relative to this fixed moment: 1 Dec 2026, 10:00 IST. */
 export const SEED_NOW = Date.UTC(2026, 11, 1, 4, 30, 0);
 const DAY = 86_400_000;
@@ -36,7 +36,7 @@ export const BANKS: Record<string, string> = {
 };
 
 export const BILLERS: Biller[] = [
-  { id: 'volt', name: 'Volt Power Co.', category: 'electricity', fieldLabel: 'Consumer number', fieldPattern: '^\\d{10}$', fieldHint: '10 digits, printed at the top of your bill.' },
+  { id: 'volt', name: 'Volt Power Company', category: 'electricity', fieldLabel: 'Consumer number', fieldPattern: '^\\d{10}$', fieldHint: '10 digits, printed at the top of your bill.' },
   { id: 'aqua', name: 'Aqua City Water', category: 'water', fieldLabel: 'Connection ID', fieldPattern: '^\\d{8}$', fieldHint: '8 digits.' },
   { id: 'ping', name: 'Ping Mobile Postpaid', category: 'mobile', fieldLabel: 'Mobile number', fieldPattern: '^[6-9]\\d{9}$', fieldHint: '10-digit mobile number.' },
   { id: 'byte', name: 'Byte Broadband', category: 'broadband', fieldLabel: 'Account number', fieldPattern: '^BB\\d{8}$', fieldHint: 'BB followed by 8 digits, like BB12345678.' },
@@ -263,7 +263,7 @@ function seedNotifications({ db, user, id }: Ctx) {
   if (user.id === 'u_nisha') { n('info', 'Welcome to Bank of Bugs', 'Your savings account is ready. Add money or a beneficiary to get started.', 0.1, false); return; }
   n('security', 'New sign-in on Chrome, Windows', 'If this wasn’t you, change your password now.', 0.3, false);
   n('transaction', 'Salary credited', 'Your monthly salary has been credited to your savings account.', 0.6, false);
-  n('bill', 'Electricity bill due soon', 'Your Volt Power Co. bill is due in 5 days.', 2, true);
+  n('bill', 'Electricity bill due soon', 'Your Volt Power Company bill is due in 5 days.', 2, true);
   n('info', 'Statement ready', 'Your November statement is ready to download.', 1, true);
   if (user.id === 'u_omar') {
     const card = db.cards.find((c) => c.userId === user.id);

@@ -1,0 +1,322 @@
+"""End-to-end smoke tests for Bank of Bugs. Run against a served build:
+   npx vite preview --port 4173 &  python3 e2e/smoke.py http://localhost:4173/
+"""
+import sys, time, re
+from playwright.sync_api import sync_playwright, expect
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/'
+SHOTS = '/tmp/bob-shots/'
+import os; os.makedirs(SHOTS, exist_ok=True)
+results = []
+
+def step(name):
+    def deco(fn):
+        def run(page):
+            try:
+                fn(page); results.append((name, True, ''))
+            except Exception as e:
+                results.append((name, False, str(e).split('\n')[0][:300]))
+                page.screenshot(path=SHOTS + 'FAIL-' + re.sub(r'\W+', '-', name) + '.png', full_page=True)
+        return run
+    return deco
+
+def tid(page, t): return page.get_by_test_id(t)
+
+def pick(page, testid, text):
+    sel = tid(page, testid)
+    expect(sel.locator('option', has_text=text)).to_have_count(1, timeout=8000)
+    value = sel.locator('option', has_text=text).get_attribute('value')
+    sel.select_option(value)
+
+def otp(page, prefix, code='123456'):
+    tid(page, f'{prefix}-0').fill(code)
+
+def login(page, email='aarav@bankofbugs.test', pw='Test@1234'):
+    page.goto(BASE + '#/login')
+    tid(page, 'login-email-input').fill(email)
+    tid(page, 'login-password-input').fill(pw)
+    tid(page, 'login-submit').click()
+    otp(page, 'login-otp')
+    expect(tid(page, 'dashboard-total')).to_be_visible(timeout=8000)
+
+@step('reset via URL and transport is service worker')
+def t_reset(page):
+    page.goto(BASE + '?reset=true#/playground')
+    expect(tid(page, 'pg-transport')).to_contain_text('service worker', timeout=10000)
+    page.screenshot(path=SHOTS + 'playground.png', full_page=True)
+
+@step('login validation: empty fields')
+def t_login_empty(page):
+    page.goto(BASE + '#/login')
+    tid(page, 'login-submit').click()
+    expect(tid(page, 'login-email-error')).to_have_text('Enter your email address.')
+    expect(tid(page, 'login-password-error')).to_have_text('Enter your password.')
+    page.screenshot(path=SHOTS + 'login-errors.png', full_page=True)
+
+@step('wrong password shows attempts left')
+def t_wrong_pw(page):
+    page.goto(BASE + '#/login')
+    tid(page, 'login-email-input').fill('omar@bankofbugs.test')
+    tid(page, 'login-password-input').fill('Wrong@123')
+    tid(page, 'login-submit').click()
+    expect(tid(page, 'login-error')).to_contain_text('2 attempts left')
+
+@step('locked user cannot sign in')
+def t_locked(page):
+    page.goto(BASE + '#/login')
+    tid(page, 'login-email-input').fill('leo@bankofbugs.test')
+    tid(page, 'login-password-input').fill('Test@1234')
+    tid(page, 'login-submit').click()
+    expect(tid(page, 'login-error')).to_contain_text('locked')
+
+@step('wrong then right OTP signs in')
+def t_login(page):
+    page.goto(BASE + '#/login')
+    tid(page, 'login-email-input').fill('aarav@bankofbugs.test')
+    tid(page, 'login-password-input').fill('Test@1234')
+    tid(page, 'login-submit').click()
+    otp(page, 'login-otp', '111111')
+    expect(tid(page, 'login-otp-error')).to_contain_text('Wrong code')
+    otp(page, 'login-otp')
+    expect(tid(page, 'dashboard-total')).to_have_text('₹1,82,700.00', timeout=8000)
+    page.screenshot(path=SHOTS + 'dashboard.png', full_page=True)
+
+@step('transfer to beneficiary succeeds with receipt')
+def t_transfer(page):
+    page.goto(BASE + '#/transfer'); page.reload()
+    pick(page, 'transfer-beneficiary-input', 'Asha Rao')
+    tid(page, 'transfer-amount-input').fill('2500')
+    tid(page, 'transfer-note-input').fill('Dinner')
+    tid(page, 'transfer-continue').click()
+    expect(tid(page, 'review-amount')).to_have_text('₹2,500.00')
+    page.screenshot(path=SHOTS + 'transfer-review.png', full_page=True)
+    tid(page, 'review-confirm').click()
+    otp(page, 'transfer-otp')
+    expect(tid(page, 'transfer-result-title')).to_have_text('Money sent', timeout=8000)
+    expect(tid(page, 'transfer-result-ref')).to_contain_text('BOB')
+    page.screenshot(path=SHOTS + 'transfer-success.png', full_page=True)
+
+@step('duplicate transfer warning')
+def t_dup(page):
+    page.goto(BASE + '#/transfer'); page.reload()
+    pick(page, 'transfer-beneficiary-input', 'Asha Rao')
+    tid(page, 'transfer-amount-input').fill('2500')
+    tid(page, 'transfer-continue').click()
+    expect(tid(page, 'duplicate-message')).to_contain_text('a moment ago')
+    tid(page, 'duplicate-cancel').click()
+
+@step('insufficient balance and limits')
+def t_limits(page):
+    page.goto(BASE + '#/transfer'); page.reload()
+    pick(page, 'transfer-beneficiary-input', 'Rahul')
+    tid(page, 'transfer-amount-input').fill('60000')
+    tid(page, 'transfer-continue').click()
+    expect(tid(page, 'transfer-amount-error')).to_contain_text('one transfer is ₹50,000.00')
+    tid(page, 'transfer-amount-input').fill('abc')
+    tid(page, 'transfer-continue').click()
+    expect(tid(page, 'transfer-amount-error')).to_contain_text('Enter an amount in rupees')
+
+@step('magic amount 13 fails transfer')
+def t_fail(page):
+    page.goto(BASE + '#/transfer'); page.reload()
+    pick(page, 'transfer-beneficiary-input', 'Kavya')
+    tid(page, 'transfer-amount-input').fill('13')
+    tid(page, 'transfer-continue').click()
+    tid(page, 'review-confirm').click()
+    otp(page, 'transfer-otp')
+    expect(tid(page, 'transfer-result-title')).to_have_text('Transfer failed', timeout=8000)
+    page.screenshot(path=SHOTS + 'transfer-failed.png', full_page=True)
+
+@step('own account transfer without OTP')
+def t_own(page):
+    page.goto(BASE + '#/transfer'); page.reload()
+    tid(page, 'transfer-to-type-own').check()
+    tid(page, 'transfer-to-account-input').select_option(index=1)
+    tid(page, 'transfer-amount-input').fill('1000')
+    tid(page, 'transfer-continue').click()
+    tid(page, 'review-confirm').click()
+    expect(tid(page, 'transfer-result-title')).to_have_text('Money sent', timeout=8000)
+
+@step('transactions search empty, filter, sort, paginate, details')
+def t_txns(page):
+    page.goto(BASE + '#/transactions')
+    expect(tid(page, 'txn-pager-summary')).to_contain_text('Showing 1', timeout=8000)
+    tid(page, 'txn-search-input').fill('zzz')
+    expect(tid(page, 'txn-no-results')).to_be_visible(timeout=8000)
+    tid(page, 'txn-empty-clear').click()
+    tid(page, 'txn-filter-status-input').select_option('failed')
+    expect(page.locator('[data-testid^="txn-row-"][data-testid$="-status"]').first).to_have_attribute('data-status', 'failed', timeout=8000)
+    tid(page, 'txn-clear-filters').click()
+    tid(page, 'txn-pager-next').click()
+    expect(tid(page, 'txn-pager-summary')).to_contain_text('Showing 11')
+    tid(page, 'txn-table-sort-amount').click()
+    page.locator('[data-testid^="txn-table-row-"]').first.click()
+    expect(tid(page, 'txn-drawer')).to_be_visible()
+    expect(tid(page, 'txn-detail-ref')).to_contain_text('BOB')
+    page.screenshot(path=SHOTS + 'transactions.png', full_page=True)
+    page.keyboard.press('Escape')
+    expect(tid(page, 'txn-drawer')).to_be_hidden()
+
+@step('add beneficiary: invalid account, then add and verify')
+def t_ben(page):
+    page.goto(BASE + '#/beneficiaries')
+    tid(page, 'beneficiary-add').click()
+    tid(page, 'beneficiary-name-input').fill('Test Person')
+    tid(page, 'beneficiary-account-input').fill('00000000')
+    tid(page, 'beneficiary-confirm-account-input').fill('00000000')
+    tid(page, 'beneficiary-ifsc-input').fill('BOBX0001337')
+    tid(page, 'beneficiary-form-submit').click()
+    expect(tid(page, 'beneficiary-account-error')).to_contain_text('couldn’t find this account')
+    tid(page, 'beneficiary-account-input').fill('123456789012')
+    tid(page, 'beneficiary-confirm-account-input').fill('123456789012')
+    tid(page, 'beneficiary-form-submit').click()
+    otp(page, 'beneficiary-otp')
+    expect(page.get_by_text('Test Person is verified')).to_be_visible(timeout=8000)
+    page.screenshot(path=SHOTS + 'beneficiaries.png', full_page=True)
+
+@step('cards: freeze, unfreeze, limits validation')
+def t_cards(page):
+    page.goto(BASE + '#/cards')
+    tid(page, 'card-freeze').click()
+    tid(page, 'freeze-confirm').click()
+    expect(tid(page, 'card-status')).to_have_attribute('data-status', 'frozen', timeout=8000)
+    tid(page, 'card-unfreeze').click()
+    expect(tid(page, 'card-status')).to_have_attribute('data-status', 'active', timeout=8000)
+    tid(page, 'card-toggle-international').click()
+    tid(page, 'card-limits-save').click()
+    expect(page.get_by_test_id('toast-success').filter(has_text='Limits saved')).to_be_visible(timeout=8000)
+    page.screenshot(path=SHOTS + 'cards.png', full_page=True)
+
+@step('bills: fetch, pay with failure and retry, then pay')
+def t_bills(page):
+    page.goto(BASE + '#/bills')
+    page.locator('[data-testid^="biller-ubl"]').first.click()
+    expect(tid(page, 'bill-amount')).to_be_visible(timeout=8000)
+    tid(page, 'bill-amount-input-input').fill('13')
+    tid(page, 'bill-pay').click()
+    otp(page, 'bill-otp')
+    expect(tid(page, 'bill-failed')).to_contain_text('failed', timeout=8000)
+    tid(page, 'bill-amount-input-input').fill('1200')
+    tid(page, 'bill-pay').click()
+    otp(page, 'bill-otp')
+    expect(tid(page, 'bill-success')).to_contain_text('paid', timeout=8000)
+    page.screenshot(path=SHOTS + 'bills.png', full_page=True)
+
+@step('statements: view and download PDF')
+def t_statements(page):
+    page.goto(BASE + '#/statements')
+    first = page.locator('[data-testid$="-pdf"]').nth(1)
+    with page.expect_download(timeout=10000) as d:
+        first.click()
+    assert d.value.suggested_filename.endswith('.pdf'), d.value.suggested_filename
+    page.locator('[data-testid$="-view"]').nth(1).click()
+    expect(tid(page, 'statement-modal')).to_be_visible(timeout=8000)
+    page.screenshot(path=SHOTS + 'statements.png', full_page=True)
+    page.keyboard.press('Escape')
+
+@step('support ticket and notifications')
+def t_support(page):
+    page.goto(BASE + '#/support')
+    tid(page, 'ticket-new').click()
+    tid(page, 'ticket-submit').click()
+    expect(tid(page, 'ticket-subject-error')).to_be_visible()
+    tid(page, 'ticket-subject-input').fill('Card not working')
+    tid(page, 'ticket-category-input').select_option('Cards')
+    tid(page, 'ticket-message-input').fill('My card was declined at a shop today.')
+    tid(page, 'ticket-submit').click()
+    expect(tid(page, 'ticket-message-1')).to_contain_text('received your request', timeout=8000)
+    page.goto(BASE + '#/notifications')
+    tid(page, 'notifications-read-all').click()
+    expect(tid(page, 'notifications-unread')).to_be_hidden(timeout=8000)
+
+@step('network failure shows error and recovers')
+def t_network(page):
+    page.goto(BASE + '#/playground')
+    tid(page, 'pg-fail-next-input').select_option('1')
+    time.sleep(0.5)
+    page.goto(BASE + '#/accounts')
+    expect(tid(page, 'accounts-error')).to_contain_text('couldn’t reach the bank', timeout=8000)
+    page.screenshot(path=SHOTS + 'network-error.png', full_page=True)
+    tid(page, 'accounts-error-retry').click()
+    expect(tid(page, 'accounts-list')).to_be_visible(timeout=8000)
+
+@step('session expiry redirects to login with message')
+def t_session(page):
+    page.goto(BASE + '#/playground')
+    tid(page, 'pg-expire-session').click()
+    time.sleep(0.5)
+    page.goto(BASE + '#/accounts')
+    expect(tid(page, 'login-notice')).to_contain_text('expired', timeout=8000)
+
+@step('register a new user end to end')
+def t_register(page):
+    page.goto(BASE + '#/register')
+    tid(page, 'register-continue').click()
+    expect(tid(page, 'register-name-error')).to_be_visible()
+    tid(page, 'register-name-input').fill('Riya Test')
+    tid(page, 'register-dob-input').fill('1995-05-05')
+    tid(page, 'register-pan-input').fill('ABCDE1234F')
+    tid(page, 'register-continue').click()
+    tid(page, 'register-email-input').fill('aarav@bankofbugs.test')
+    tid(page, 'register-phone-input').fill('9876501234')
+    tid(page, 'register-continue').click()
+    expect(tid(page, 'register-email-error')).to_contain_text('already exists')
+    tid(page, 'register-email-input').fill('riya@example.test')
+    tid(page, 'register-continue').click()
+    tid(page, 'register-password-input').fill('Strong@Pass1')
+    tid(page, 'register-confirm-password-input').fill('Strong@Pass1')
+    tid(page, 'register-terms').check()
+    tid(page, 'register-continue').click()
+    otp(page, 'register-otp')
+    expect(tid(page, 'welcome-alert')).to_be_visible(timeout=8000)
+    expect(tid(page, 'recent-empty')).to_be_visible()
+    page.screenshot(path=SHOTS + 'register-welcome.png', full_page=True)
+
+@step('mobile layout: bottom nav and menu')
+def t_mobile(page):
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.goto(BASE + '#/')
+    expect(tid(page, 'mnav-more')).to_be_visible(timeout=8000)
+    page.screenshot(path=SHOTS + 'mobile-dashboard.png', full_page=True)
+    tid(page, 'mnav-more').click()
+    expect(tid(page, 'mobile-menu')).to_be_visible()
+    tid(page, 'nav-statements').last.click()
+    expect(page.get_by_role('heading', name='Statements', exact=True)).to_be_visible()
+    page.set_viewport_size({'width': 1366, 'height': 900})
+
+@step('dark theme')
+def t_dark(page):
+    page.goto(BASE + '#/settings')
+    tid(page, 'settings-theme-dark').click()
+    expect(page.locator('html')).to_have_attribute('data-theme', 'dark', timeout=8000)
+    page.goto(BASE + '#/')
+    expect(tid(page, 'dashboard-total')).to_be_visible(timeout=8000)
+    page.screenshot(path=SHOTS + 'dashboard-dark.png', full_page=True)
+    page.goto(BASE + '#/settings')
+    tid(page, 'settings-theme-light').click()
+    expect(page.locator('html')).to_have_attribute('data-theme', 'light', timeout=8000)
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    ctx = browser.new_context(viewport={'width': 1366, 'height': 900}, accept_downloads=True)
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    t_reset(page); t_login_empty(page); t_wrong_pw(page); t_locked(page); t_login(page)
+    t_transfer(page); t_dup(page); t_limits(page); t_fail(page); t_own(page)
+    t_txns(page); t_ben(page); t_cards(page); t_bills(page); t_statements(page); t_support(page)
+    t_network(page); t_session(page)
+    login(page, 'nisha@bankofbugs.test')
+    page.goto(BASE + '#/'); page.screenshot(path=SHOTS + 'nisha-empty.png', full_page=True)
+    page.goto(BASE + '#/playground'); tid(page, 'pg-reset').click(); tid(page, 'pg-reset-confirm').click(); time.sleep(1)
+    t_register(page); t_mobile(page); t_dark(page)
+    browser.close()
+
+ok = sum(1 for r in results if r[1])
+for name, passed, err in results:
+    print(('PASS ' if passed else 'FAIL ') + name + (('  -> ' + err) if err else ''))
+print(f'\n{ok}/{len(results)} passed')
+real = [e for e in errors if 'Failed to load resource' not in e and 'net::ERR' not in e]
+if real: print('Console errors:', *real[:10], sep='\n  ')
+sys.exit(0 if ok == len(results) else 1)

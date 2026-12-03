@@ -6,8 +6,9 @@
   "description": "Bank of Bugs: a fully simulated digital bank for evaluating web testing platforms and AI testing agents.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "build": "tsc --noEmit && vite build && vite build -c vite.sw.config.ts",
+    "preview": "vite preview",
+    "test:backend": "tsx scripts/backend-test.ts"
   },
   "dependencies": {
     "lucide-react": "0.460.0",

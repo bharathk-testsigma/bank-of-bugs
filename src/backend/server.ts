@@ -1066,8 +1066,11 @@ export async function handle(req: ApiRequest): Promise<ApiResponse> {
         const s = db.sessions.find((x) => x.token === req.token);
         if (s) {
           if (c.now - s.lastActive > db.config.idleMinutes * MIN) {
-            db.sessions = db.sessions.filter((x) => x !== s); c.dirty = true;
-            if (!open) fail(401, 'SESSION_EXPIRED', `Your session expired after ${db.config.idleMinutes} minutes of inactivity. Sign in again.`);
+            // Open routes (sign-in, playground) ignore an idle session; the next protected call reports the expiry.
+            if (!open) {
+              db.sessions = db.sessions.filter((x) => x !== s); c.dirty = true;
+              fail(401, 'SESSION_EXPIRED', `Your session expired after ${db.config.idleMinutes} minutes of inactivity. Sign in again.`);
+            }
           } else {
             s.lastActive = c.now; c.dirty = true;
             c.user = db.users.find((u) => u.id === s.userId);
