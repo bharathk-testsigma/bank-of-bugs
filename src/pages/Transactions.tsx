@@ -52,8 +52,8 @@ export function TransactionsPage() {
 
   const cols: Column<Txn>[] = [
     { key: 'date', label: 'Date', sortable: true, render: (t) => <span style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(t.createdAt)}</span> },
-    { key: 'desc', label: 'Description', render: (t) => <div><strong>{t.counterparty}</strong><div className="small text-2"><span className="bob-num">{t.id}</span> &middot; {t.category} &middot; {t.method}</div></div> },
-    { key: 'status', label: 'Status', render: (t) => <StatusBadge status={t.status} testId={`txn-row-${t.id}-status`} /> },
+    { key: 'desc', label: 'Description', render: (t) => <div><strong>{t.counterparty}</strong><div className="small text-2">{t.category}, {t.method}, <span className="bob-num">{t.id}</span></div></div> },
+    { key: 'status', label: 'Status', render: (t) => t.status === 'success' ? <span className="small text-2" data-testid={`txn-row-${t.id}-status`} data-status="success">Completed</span> : <StatusBadge status={t.status} testId={`txn-row-${t.id}-status`} /> },
     { key: 'amount', label: 'Amount', numeric: true, sortable: true, render: (t) => <span className={t.direction === 'credit' ? 'bob-table__credit' : 'bob-table__debit'} style={{ textDecoration: t.status === 'failed' || t.status === 'reversed' ? 'line-through' : undefined }} data-testid={`txn-row-${t.id}-amount`}>{t.direction === 'credit' ? '+' : '−'}{usd(t.amount)}</span> },
   ];
 

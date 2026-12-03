@@ -8,7 +8,8 @@ import type { Account, Recipient, PublicChallenge, Txn } from '../backend/types'
 import { usd, maskAccount, parseAmount } from '../backend/money';
 import { OtpModal } from '../components/Otp';
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, RadioGroup, Select, Skeleton, TextInput } from '../components/ui';
-import { HexLattice } from '../components/Visuals';
+import { amountInWords } from '../components/Visuals';
+import { LogoMark } from '../components/Logo';
 import { downloadFile } from './shared';
 
 type Review = { amount: number; fee: number; from: { name: string; number: string; balance: number }; to: { name: string; detail: string; bank: string }; remarks: string; mode: string };
@@ -16,7 +17,7 @@ type Stage = 'details' | 'review' | 'result';
 
 export function TransferPage() {
   useDocumentTitle('Send money');
-  const { refresh } = useAuth();
+  const { refresh, user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const accts = useLoad(() => api<{ accounts: Account[] }>('GET', '/accounts'));
@@ -186,7 +187,7 @@ export function TransferPage() {
       <Card testId="transfer-form-card">
         <form className="stack-lg" onSubmit={(e) => { e.preventDefault(); prepare(); }} noValidate data-testid="transfer-form">
           <Select label="From" value={form.fromAccountId} onChange={set('fromAccountId')} error={errors.fromAccountId} testId="transfer-from" required
-            options={accounts.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${usd(a.balance)}` }))}
+            options={accounts.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)}, ${usd(a.balance)}` }))}
             hint={from ? `Available balance: ${usd(from.balance)}` : undefined} />
 
           <RadioGroup label="To" name="toType" inline value={toType} onChange={(v) => { setToType(v); setErrors({}); }} testId="transfer-to-type"
@@ -198,14 +199,14 @@ export function TransferPage() {
             ) : (
               <div className="stack" style={{ gap: 8 }}>
                 <Select label="Recipient" placeholder="Choose a recipient" value={form.recipientId} onChange={set('recipientId')} error={errors.recipientId} testId="transfer-recipient" required
-                  options={recipients.map((b) => ({ value: b.id, label: `${b.name}${b.nickname ? ` (${b.nickname})` : ''} · ${b.bank} ${maskAccount(b.accountNumber)}${b.verified ? '' : ' · Unverified'}` }))} />
+                  options={recipients.map((b) => ({ value: b.id, label: `${b.name}${b.nickname ? ` (${b.nickname})` : ''}, ${b.bank} ${maskAccount(b.accountNumber)}${b.verified ? '' : ', unverified'}` }))} />
                 {ben && !ben.verified && <Alert tone="warning" testId="transfer-unverified-warning">{ben.name} isn&rsquo;t verified yet, so you can send up to $1,000.00. <Link to="/recipients">Verify them</Link> to send more.</Alert>}
                 <Link to="/recipients?add=1" data-testid="transfer-add-recipient">+ Add a new recipient</Link>
               </div>
             )
           ) : (
             <Select label="To account" placeholder="Choose an account" value={form.toAccountId} onChange={set('toAccountId')} error={errors.toAccountId} testId="transfer-to-account" required
-              options={ownTargets.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${usd(a.balance)}` }))} />
+              options={ownTargets.map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)}, ${usd(a.balance)}` }))} />
           )}
 
           <div className="form-grid">
@@ -225,18 +226,30 @@ export function TransferPage() {
           </div>
         </form>
       </Card>
-      <aside className="summary" aria-label="Transfer summary" data-testid="transfer-summary">
-        <HexLattice className="summary__lattice" color="rgba(255,255,255,0.05)" size={22} />
-        <div className="small" style={{ color: 'var(--on-navy-2)' }}>You&rsquo;re sending</div>
-        <div className="summary__amount" data-testid="summary-amount">{usd(isNaN(amountCents) ? 0 : amountCents)}</div>
-        <dl>
-          <dt>To</dt><dd data-testid="summary-to">{toType === 'own' ? (ownTargets.find((a) => a.id === form.toAccountId)?.name || 'Choose an account') : (ben?.name || 'Choose a recipient')}</dd>
-          <dt>From</dt><dd>{from ? `${from.name} ${maskAccount(from.number)}` : '\u2014'}</dd>
-          <dt>Arrives</dt><dd>{toType === 'own' || form.mode === 'Instant' ? 'In seconds' : '1 to 3 business days'}</dd>
-          <dt>Fee</dt><dd>$0.00</dd>
-          <dt>Balance after</dt><dd data-testid="summary-balance-after" style={{ color: from && !isNaN(amountCents) && amountCents > from.balance ? '#FCA5A5' : undefined }}>{from ? usd(from.balance - (isNaN(amountCents) ? 0 : amountCents)) : '\u2014'}</dd>
+      <aside className="check-col" aria-label="Transfer preview" data-testid="transfer-summary">
+        <div className="check" aria-hidden={false}>
+          <div className="check__top">
+            <div className="check__from"><strong>{user?.name || 'Account holder'}</strong><span>{from ? `${from.name} ${maskAccount(from.number)}` : 'Choose an account'}</span></div>
+            <div className="check__date"><span>Date</span><strong>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</strong></div>
+          </div>
+          <div className="check__pay">
+            <span className="check__lbl">Pay to the order of</span>
+            <strong className="check__line" data-testid="summary-to">{toType === 'own' ? (ownTargets.find((a) => a.id === form.toAccountId)?.name || '\u00a0') : (ben?.name || '\u00a0')}</strong>
+            <span className="check__box bob-num" data-testid="summary-amount">{usd(isNaN(amountCents) ? 0 : amountCents)}</span>
+          </div>
+          <div className="check__words"><span className="check__line" data-testid="summary-words">{amountInWords(isNaN(amountCents) ? 0 : amountCents)}</span></div>
+          <div className="check__memo"><span className="check__lbl">Memo</span><span className="check__line">{form.remarks || '\u00a0'}</span><span className="check__bank"><LogoMark size={22} />Bank of Bugs</span></div>
+          <div className="check__micr bob-num" aria-label="Routing and account">
+            <span>{toType === 'recipient' && ben ? ben.routing : '112000134'}</span>
+            <span>{toType === 'recipient' && ben ? maskAccount(ben.accountNumber) : (ownTargets.find((a) => a.id === form.toAccountId) ? maskAccount(ownTargets.find((a) => a.id === form.toAccountId)!.number) : '\u2014')}</span>
+          </div>
+        </div>
+        <dl className="check-facts">
+          <div><dt>Arrives</dt><dd>{toType === 'own' || form.mode === 'Instant' ? 'In seconds' : '1 to 3 business days'}</dd></div>
+          <div><dt>Fee</dt><dd className="bob-num">$0.00</dd></div>
+          <div><dt>Balance after</dt><dd className={'bob-num' + (from && !isNaN(amountCents) && amountCents > from.balance ? ' text-error' : '')} data-testid="summary-balance-after">{from ? usd(from.balance - (isNaN(amountCents) ? 0 : amountCents)) : '\u2014'}</dd></div>
         </dl>
-        <p className="summary__muted">{toType === 'recipient' ? 'Limits: $5,000.00 per transfer, $10,000.00 a day.' : 'Moves instantly between your own accounts.'}</p>
+        <p className="small text-2">{toType === 'recipient' ? 'Limits: $5,000.00 per transfer and $10,000.00 a day.' : 'Moves instantly between your own accounts.'}</p>
       </aside>
       </div>
       <Modal open={!!dup} title="Send this again?" onClose={() => setDup(null)} testId="duplicate-modal"

@@ -143,13 +143,13 @@ export function TicketPage() {
   if (loading || !t) return <Skeleton variant="rect" height="300px" />;
   return (
     <>
-      <PageHeader title={t.subject} subtitle={<>{t.id} &middot; {t.category} &middot; opened {fmtDateTime(t.createdAt)}</>} crumbs={[{ label: 'Help & support', to: '/support' }, { label: t.id }]}
+      <PageHeader title={t.subject} subtitle={<>{t.category}, opened {fmtDateTime(t.createdAt)}. Reference {t.id}</>} crumbs={[{ label: 'Help & support', to: '/support' }, { label: t.id }]}
         actions={<><StatusBadge status={t.status} testId="ticket-status" />{t.status !== 'resolved' && <Button variant="secondary" onClick={resolve} testId="ticket-resolve">Mark as resolved</Button>}</>} />
       <Card testId="ticket-thread">
         <div className="stack" role="log" aria-label="Conversation">
           {t.messages.map((m, i) => (
             <div key={i} className={'ticket-msg' + (m.from === 'user' ? ' ticket-msg--user' : '')} data-testid={`ticket-message-${i}`}>
-              <div className="small text-2" style={{ marginBottom: 4 }}>{m.from === 'user' ? 'You' : 'Bank of Bugs support'} &middot; {relDay(m.at)}</div>
+              <div className="small text-2" style={{ marginBottom: 4 }}>{m.from === 'user' ? 'You' : 'Bank of Bugs support'}, {relDay(m.at)}</div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
             </div>
           ))}

@@ -1,42 +1,46 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../app/auth';
 import { splitError, useDocumentTitle } from '../app/hooks';
 import { PHONE_RULE, validSsn } from '../backend/money';
 import type { PublicChallenge, PublicUser } from '../backend/types';
 import { LogoMark, Wordmark } from '../components/Logo';
-import { HexLattice } from '../components/Visuals';
 import { OtpPanel } from '../components/Otp';
 import { Alert, Button, Checkbox, PasswordInput, TextInput } from '../components/ui';
 
-function AuthFrame({ children }: { children: React.ReactNode }) {
+const TEST_USERS = [
+  { id: 'avery', email: 'avery@bankofbugs.test', name: 'Avery Johnson', role: 'Everyday customer', note: 'Checking and savings, paychecks, rent, two cards' },
+  { id: 'nina', email: 'nina@bankofbugs.test', name: 'Nina Brooks', role: 'Brand new', note: 'Zero balance, no history: every empty state' },
+  { id: 'paige', email: 'paige@bankofbugs.test', name: 'Paige Sullivan', role: 'Power user', note: '540 transactions, high limits, an expired card' },
+  { id: 'owen', email: 'owen@bankofbugs.test', name: 'Owen Carter', role: 'Low balance', note: '$84.75, failed payments, a frozen card' },
+  { id: 'leo', email: 'leo@bankofbugs.test', name: 'Leo Martinez', role: 'Locked', note: 'Sign-in is refused' },
+];
+
+function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (email: string) => void }) {
+  const navigate = useNavigate();
+  const pick = (email: string) => (onPick ? onPick(email) : navigate('/login', { state: { email } }));
   return (
     <div className="auth">
-      <section className="auth__brand" aria-hidden="true">
-        <HexLattice className="auth__lattice" color="rgba(255,255,255,0.05)" size={30} />
-        <div className="row"><LogoMark size={40} /><Wordmark size={20} /></div>
-        <div>
-          <h2>Every transaction has a test.</h2>
-          <p>A complete digital bank built for testing: real flows, real rules, real failures. No real money ever moves.</p>
-          <div className="auth__scene">
-            <div className="pcard">
-              <HexLattice className="pcard__lattice" color="rgba(255,255,255,0.05)" size={18} />
-              <div className="row-between"><div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 600, fontSize: 14 }}>Bank of Bugs</span></div><span style={{ fontSize: 13, color: '#CBD5E1' }}>Debit</span></div>
-              <div className="pcard__chip" />
-              <div className="pcard__num">&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; 4217</div>
-              <div className="pcard__meta"><div>Cardholder<strong>Avery Johnson</strong></div><div>Valid thru<strong>09/29</strong></div><div className="pcard__net">Visa</div></div>
-            </div>
-            <div className="auth__receipt">
-              <div className="row" style={{ gap: 10, marginBottom: 10 }}><span className="receipt-ok is-success" style={{ width: 32, height: 32, margin: 0 }}><CheckCircle2 size={18} strokeWidth={2} /></span><strong>Money sent</strong></div>
-              <div className="row-between"><span className="text-2">To</span><span>Jordan Lee</span></div>
-              <div className="row-between" style={{ marginTop: 4 }}><span className="text-2">Amount</span><span className="bob-num" style={{ fontWeight: 600 }}>$250.00</span></div>
-              <div className="row-between" style={{ marginTop: 4 }}><span className="text-2">Reference</span><span className="bob-num">BOB20001042</span></div>
-            </div>
-          </div>
+      <section className="auth__brand" aria-labelledby="test-users-h">
+        <Link to="/login" className="auth__logo" aria-label="Bank of Bugs"><LogoMark size={36} /><Wordmark size={19} /></Link>
+        <div className="auth__dir">
+          <h2 id="test-users-h">A bank that exists to be tested.</h2>
+          <p>Real flows, real rules and real failures, with no real money. Pick a test customer to sign in as.</p>
+          <ul className="testers" data-testid="login-demo-users">
+            {TEST_USERS.map((u) => (
+              <li key={u.id}>
+                <div className="testers__who"><strong>{u.name}</strong><span className="testers__role">{u.role}</span><span className="testers__note">{u.note}</span></div>
+                <button type="button" className="testers__use" onClick={() => pick(u.email)} data-testid={`login-use-${u.id}`} aria-label={`Use ${u.name}, ${u.email}`}>Use</button>
+              </li>
+            ))}
+          </ul>
+          <dl className="auth__keys">
+            <div><dt>Password</dt><dd>Test@1234</dd></div>
+            <div><dt>Verification code</dt><dd>123456</dd></div>
+          </dl>
         </div>
-        <div className="row small" style={{ color: 'var(--on-navy-2)' }}><ShieldCheck size={18} strokeWidth={1.75} />Simulated banking. Your data stays in this browser.</div>
+        <p className="auth__foot"><Link to="/playground" data-testid="login-playground-link">Testing playground</Link>: reset data, add latency, force failures.</p>
       </section>
       <main className="auth__panel" id="main">
         <div className="auth__box">
@@ -53,9 +57,10 @@ export function LoginPage() {
   useDocumentTitle('Sign in');
   const { signIn, notice, setNotice } = useAuth();
   const navigate = useNavigate();
-  const loc = useLocation() as { state?: { from?: string; message?: string } };
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const loc = useLocation() as { state?: { from?: string; message?: string; email?: string } };
+  const [email, setEmail] = useState(loc.state?.email || '');
+  const [password, setPassword] = useState(loc.state?.email ? 'Test@1234' : '');
+  const pickUser = (e: string) => { setEmail(e); setPassword('Test@1234'); setErrors({}); setFormError(null); };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<{ code?: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,7 +107,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthFrame>
+    <AuthFrame onPick={pickUser}>
       <div>
         <h1 className="auth__title">Sign in</h1>
         <p className="text-2" style={{ marginTop: 4 }}>New here? <Link to="/register" data-testid="login-register-link">Open an account</Link></p>
@@ -118,11 +123,6 @@ export function LoginPage() {
         </div>
         <Button type="submit" size="lg" block loading={busy} testId="login-submit">Sign in</Button>
       </form>
-      <div className="demo-creds" data-testid="login-demo-users">
-        <strong>Test users</strong> (password <code>Test@1234</code>, OTP <code>123456</code>):<br />
-        <code>avery@bankofbugs.test</code> everyday customer, <code>nina@bankofbugs.test</code> brand new, <code>paige@bankofbugs.test</code> 500+ transactions, <code>owen@bankofbugs.test</code> low balance and failures, <code>leo@bankofbugs.test</code> locked.
-        <div style={{ marginTop: 6 }}><Link to="/playground" data-testid="login-playground-link">Open the testing playground</Link></div>
-      </div>
     </AuthFrame>
   );
 }

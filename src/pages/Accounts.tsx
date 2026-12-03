@@ -7,6 +7,7 @@ import type { Account, Txn } from '../backend/types';
 import { usd, maskAccount } from '../backend/money';
 import { Button, Card, EmptyState, PageHeader, Skeleton, StatusBadge, useToast } from '../components/ui';
 import { LoadError, TxnDrawer, TxnRow } from './shared';
+import { Figure } from '../components/Visuals';
 
 type Acct = Account & { monthIn: number; monthOut: number };
 
@@ -18,22 +19,28 @@ export function AccountsPage() {
       <PageHeader title="Accounts" subtitle="Your balances and account details." />
       {error && <LoadError message={error.message} onRetry={reload} testId="accounts-error" />}
       {loading && !data ? <div className="tiles"><Skeleton variant="rect" height="200px" /><Skeleton variant="rect" height="200px" /></div> : (
-        <div className="tiles" data-testid="accounts-list">
+        <div className="acct-list" data-testid="accounts-list">
           {data?.accounts.map((a) => (
-            <Card key={a.id} title={a.name} subtitle={`${maskAccount(a.number)} · ${a.branch}`} testId={`account-card-${a.type}`}
-              action={<StatusBadge status={a.status} />}
-              footer={<>
-                <Link to={`/accounts/${a.id}`} className="bob-btn bob-btn--secondary" data-testid={`account-details-${a.type}`}>Details</Link>
-                <Link to={`/transfer?from=${a.id}`} className="bob-btn bob-btn--primary" data-testid={`account-send-${a.type}`}>Send money</Link>
-              </>}
-            >
-              <div className="label">Available balance</div>
-              <div className="acct-tile__bal" data-testid={`account-${a.type}-balance`}>{usd(a.balance)}</div>
-              <div className="stat-row" style={{ marginTop: 16 }}>
-                <div className="stat"><div className="small text-2">Money in this month</div><div className="stat__value text-success">+{usd(a.monthIn)}</div></div>
-                <div className="stat"><div className="small text-2">Money out this month</div><div className="stat__value">{'−'}{usd(a.monthOut)}</div></div>
+            <section key={a.id} className="sheet acct-row" aria-labelledby={`acct-${a.id}`} data-testid={`account-card-${a.type}`}>
+              <div className="acct-row__id">
+                <h2 id={`acct-${a.id}`}>{a.name}</h2>
+                <p className="small text-2 bob-num">{maskAccount(a.number)}, routing {a.routing}</p>
+                <p className="small text-2">{a.branch}</p>
+                {a.status !== 'active' && <StatusBadge status={a.status} />}
               </div>
-            </Card>
+              <div className="acct-row__bal">
+                <span className="small text-2">Available balance</span>
+                <Figure cents={a.balance} size="lg" testId={`account-${a.type}-balance`} />
+              </div>
+              <dl className="acct-row__month">
+                <div><dt>In this month</dt><dd className="bob-num credit">{a.monthIn ? '+' + usd(a.monthIn) : '\u2014'}</dd></div>
+                <div><dt>Out this month</dt><dd className="bob-num">{a.monthOut ? '\u2212' + usd(a.monthOut) : '\u2014'}</dd></div>
+              </dl>
+              <div className="acct-row__act">
+                <Link to={`/transfer?from=${a.id}`} className="act act--primary" data-testid={`account-send-${a.type}`}>Send money</Link>
+                <Link to={`/accounts/${a.id}`} className="act" data-testid={`account-details-${a.type}`}>Details</Link>
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -67,7 +74,7 @@ export function AccountDetailPage() {
         <div className="span-5 stack-lg">
           <Card title="Balance" testId="account-balance-card">
             <div className="acct-tile__bal" style={{ fontSize: 36, lineHeight: '44px' }} data-testid="account-balance">{usd(a.balance)}</div>
-            <p className="small text-2">Available now &middot; <StatusBadge status={a.status} testId="account-status" /></p>
+            <p className="small text-2">Available now <StatusBadge status={a.status} testId="account-status" /></p>
           </Card>
           <Card title="Account details" testId="account-details">
             <dl className="kv">

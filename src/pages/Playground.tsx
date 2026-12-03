@@ -126,7 +126,7 @@ export function PlaygroundPage() {
           <Card className="span-6" title="Set a balance" testId="pg-balance">
             <form className="stack" onSubmit={(e) => { e.preventDefault(); run('bal', () => api('POST', '/playground/balance', bal), 'Balance updated'); }}>
               <Select label="Account" placeholder="Choose an account" value={bal.accountId} onChange={(e) => setBal({ ...bal, accountId: e.target.value })} testId="pg-balance-account"
-                options={(data?.accounts || []).map((a) => ({ value: a.id, label: `${data?.users.find((u) => u.id === a.userId)?.name} · ${a.name} ${a.number} · ${usd(a.balance)}` }))} />
+                options={(data?.accounts || []).map((a) => ({ value: a.id, label: `${data?.users.find((u) => u.id === a.userId)?.name}, ${a.name} ${a.number}, ${usd(a.balance)}` }))} />
               <TextInput label="New balance ($)" inputMode="decimal" value={bal.amount} onChange={(e) => setBal({ ...bal, amount: e.target.value })} testId="pg-balance-amount" />
               <div><Button type="submit" disabled={!bal.accountId || !bal.amount} loading={busy === 'bal'} testId="pg-balance-save">Set balance</Button></div>
             </form>
@@ -134,7 +134,7 @@ export function PlaygroundPage() {
           <Card className="span-6" title="Transfer limits" testId="pg-limits">
             <form className="stack" onSubmit={(e) => { e.preventDefault(); run('lim', () => api('POST', '/playground/limits', lim), 'Limits updated'); }}>
               <Select label="User" value={lim.userId} onChange={(e) => { const u = data?.users.find((x) => x.id === e.target.value); setLim({ userId: e.target.value, perTxnLimit: String((u?.perTxnLimit || 0) / 100), dailyLimit: String((u?.dailyLimit || 0) / 100) }); }} testId="pg-limits-user"
-                options={(data?.users || []).map((u) => ({ value: u.id, label: `${u.name} · ${usd(u.perTxnLimit)} per transfer, ${usd(u.dailyLimit)} a day` }))} />
+                options={(data?.users || []).map((u) => ({ value: u.id, label: `${u.name}: ${usd(u.perTxnLimit)} per transfer, ${usd(u.dailyLimit)} a day` }))} />
               <div className="form-grid">
                 <TextInput label="Per transfer ($)" inputMode="decimal" value={lim.perTxnLimit} onChange={(e) => setLim({ ...lim, perTxnLimit: e.target.value })} testId="pg-limits-per" />
                 <TextInput label="Per day ($)" inputMode="decimal" value={lim.dailyLimit} onChange={(e) => setLim({ ...lim, dailyLimit: e.target.value })} testId="pg-limits-daily" />
@@ -152,7 +152,7 @@ export function PlaygroundPage() {
                 <tbody>
                   {(data?.log || []).length === 0 && <tr><td colSpan={3} className="text-2">No calls yet.</td></tr>}
                   {(data?.log || []).map((l, i) => (
-                    <tr key={i}><td className="bob-num small">{fmtTime(l.at)}</td><td><span className="code-chip">{l.method}</span> {l.path}{l.code && <span className="small text-2"> &middot; {l.code}</span>}</td>
+                    <tr key={i}><td className="bob-num small">{fmtTime(l.at)}</td><td><span className="code-chip">{l.method}</span> {l.path}{l.code && <span className="small text-2"> ({l.code})</span>}</td>
                       <td className="is-num"><span className={l.status === 0 || l.status >= 400 ? 'text-error' : 'text-success'} style={{ fontWeight: 600 }}>{l.status || 'NET'}</span></td></tr>
                   ))}
                 </tbody>

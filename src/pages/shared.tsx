@@ -3,13 +3,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Copy, Download, Repeat } from 'lucide-react';
 import { api } from '../api/client';
-import { fmtDateTime, relDay } from '../app/hooks';
+import { fmtDateTime, fmtTime, relDay } from '../app/hooks';
 import type { Txn } from '../backend/types';
 import { usd } from '../backend/money';
 import { Alert, Button, Drawer, Skeleton, StatusBadge, useToast } from '../components/ui';
-import { categoryOf, HexBadge } from '../components/Visuals';
 
-export function TxnRow({ t, onClick }: { t: Txn; onClick?: () => void }) {
+export function TxnRow({ t, onClick, timeOnly }: { t: Txn; onClick?: () => void; timeOnly?: boolean }) {
   const credit = t.direction === 'credit';
   const voided = t.status === 'failed' || t.status === 'reversed';
   const label = `${t.counterparty}, ${credit ? 'received' : 'paid'} ${usd(t.amount)}, ${relDay(t.createdAt)}${t.status !== 'success' ? ', ' + t.status : ''}`;
@@ -23,10 +22,9 @@ export function TxnRow({ t, onClick }: { t: Txn; onClick?: () => void }) {
       aria-label={onClick ? label : undefined}
       data-testid={`txn-${t.id}`}
     >
-      <HexBadge icon={categoryOf(t.category).icon} tone={categoryOf(t.category).tone} size={40} />
       <div className="bob-txn__meta">
         <div className="bob-txn__name">{t.counterparty}</div>
-        <div className="bob-txn__sub"><span>{t.category}, {relDay(t.createdAt)}</span></div>
+        <div className="bob-txn__sub"><span>{t.category}</span><span>{timeOnly ? fmtTime(t.createdAt) : relDay(t.createdAt)}</span></div>
       </div>
       <div className="bob-txn__right">
         <div className={'bob-txn__amount' + (credit ? ' bob-txn__amount--credit' : '') + (voided ? ' bob-txn__amount--void' : '')} data-testid={`txn-${t.id}-amount`}>{credit ? '+' : '−'}{usd(t.amount)}</div>

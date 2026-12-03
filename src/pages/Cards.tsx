@@ -5,7 +5,6 @@ import { splitError, useDocumentTitle, useLoad } from '../app/hooks';
 import type { CardLimits, PublicCard, PublicChallenge } from '../backend/types';
 import { usd } from '../backend/money';
 import { LogoMark } from '../components/Logo';
-import { HexLattice } from '../components/Visuals';
 import { OtpModal } from '../components/Otp';
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, RadioGroup, Skeleton, StatusBadge, Switch, useToast } from '../components/ui';
 import { LoadError } from './shared';
@@ -14,7 +13,6 @@ function CardVisual({ c, revealed }: { c: PublicCard; revealed?: { number: strin
   const num = revealed ? revealed.number.replace(/(\d{4})(?=\d)/g, '$1 ') : `•••• •••• •••• ${c.last4}`;
   return (
     <div className={'pcard' + (c.kind === 'credit' ? ' pcard--credit' : '') + (c.status !== 'active' ? ' pcard--off' : '')}>
-      <HexLattice className="pcard__lattice" color="rgba(255,255,255,0.05)" size={18} />
       <div className="row-between">
         <div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 600, fontSize: 14 }}>Bank of Bugs</span></div>
         {c.status !== 'active' ? <StatusBadge status={c.status} /> : <span style={{ fontSize: 13, color: '#CBD5E1', textTransform: 'capitalize' }}>{c.kind}</span>}
@@ -110,7 +108,7 @@ export function CardsPage() {
       </div>
 
       <div className="grid-12">
-        <Card className="span-5" title={`${card.network} ${card.kind} card ·· ${card.last4}`} subtitle={`Expires ${card.expiry}`} action={<StatusBadge status={card.status} testId="card-status" />} testId="card-actions">
+        <Card className="span-5" title={`${card.network} ${card.kind} card`} subtitle={`Ending ${card.last4}, expires ${card.expiry}`} action={<StatusBadge status={card.status} testId="card-status" />} testId="card-actions">
           <div className="stack">
             {card.status === 'expired' && <Alert tone="info" title="This card has expired" testId="card-expired-alert">It can&rsquo;t be used or changed. Use your other card instead.</Alert>}
             {card.status === 'blocked' && <Alert tone="error" title="This card is blocked" testId="card-blocked-alert">It was reported {card.replacedBy ? 'and replaced' : ''}. Use your replacement card.</Alert>}
@@ -159,7 +157,7 @@ export function CardsPage() {
 
       <Modal open={freezeOpen} destructive title="Freeze this card?" onClose={() => setFreezeOpen(false)} testId="freeze-modal"
         footer={<><Button variant="secondary" onClick={() => setFreezeOpen(false)} testId="freeze-cancel">Keep card active</Button><Button variant="danger" loading={busy === 'freeze'} onClick={() => act('freeze')} testId="freeze-confirm">Freeze card</Button></>}>
-        Card &middot;&middot; {card.last4} will stop working for new payments and withdrawals until you unfreeze it. You can unfreeze it any time.
+        The card ending {card.last4} will stop working for new payments and withdrawals until you unfreeze it. You can unfreeze it any time.
       </Modal>
 
       <Modal open={reportStep === 1} title="What happened to your card?" onClose={() => setReportStep(0)} testId="report-modal"
@@ -169,7 +167,7 @@ export function CardsPage() {
       </Modal>
       <Modal open={reportStep === 2} destructive title="Block this card for good?" onClose={() => setReportStep(0)} testId="report-confirm-modal"
         footer={<><Button variant="secondary" onClick={() => setReportStep(1)} testId="report-back">Back</Button><Button variant="danger" loading={busy === 'report'} onClick={report} testId="report-confirm">Block and replace</Button></>}>
-        Card &middot;&middot; {card.last4} will be blocked permanently. This can&rsquo;t be undone. We&rsquo;ll issue a new card with a new number.
+        The card ending {card.last4} will be blocked permanently. This can&rsquo;t be undone. We&rsquo;ll issue a new card with a new number.
       </Modal>
 
       {reveal && (

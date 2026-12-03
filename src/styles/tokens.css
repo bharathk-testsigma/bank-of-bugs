@@ -1,12 +1,12 @@
 /* Bank of Bugs tokens — generated from design-system tokens.json */
 :root, [data-theme="light"] {
-  --bg: #F8FAFC;
+  --bg: #EDF0F4;
   --surface: #FFFFFF;
-  --surface-2: #F1F5F9;
-  --border: #E2E8F0;
+  --surface-2: #F4F6F9;
+  --border: #D7DDE6;
   --border-strong: #7A869A;
-  --text: #172033;
-  --text-2: #64748B;
+  --text: #0E1B33;
+  --text-2: #56637A;
   --text-2-strong: #475569;
   --primary: #1D4ED8;
   --primary-hover: #1A45C2;
@@ -14,14 +14,14 @@
   --primary-tint: #EFF4FE;
   --on-primary: #FFFFFF;
   --link: #1D4ED8;
-  --navy: #14213D;
+  --navy: #0E1B33;
   --on-navy: #FFFFFF;
   --on-navy-2: #AAB6CC;
   --focus: #1D4ED8;
   --disabled-bg: #F1F5F9;
   --disabled-text: #94A3B8;
   --success: #16A34A;
-  --success-text: #15803D;
+  --success-text: #0B7A4B;
   --success-bg: #F0FDF4;
   --error: #DC2626;
   --error-text: #B91C1C;
@@ -118,7 +118,7 @@
   --space-12: 48px;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-lg: 10px;
   --radius-pill: 999px;
   --control-sm: 32px;
   --control-md: 40px;

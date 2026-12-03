@@ -1,109 +1,103 @@
-// Visual pieces: the hexagon motif (from the Dollar Beetle's shield), category icons, sparkline, spend bars.
-import { useId } from 'react';
-import {
-  ArrowLeftRight, Banknote, Briefcase, Car, Clapperboard, HeartPulse, Home, Percent, Receipt, Repeat, ShoppingBag, ShoppingBasket, Undo2, Utensils, Zap,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+// Visual pieces for the "statement and checkbook" direction: printed money figures,
+// a 30-day balance line, a ranked spending list and amounts in words for checks.
+import { useState } from 'react';
 import { usd } from '../backend/money';
 
-/** Pointy-top hexagon lattice drawn as a repeating SVG pattern. Colour comes from `color` (stroke). */
-export function HexLattice({ color = 'rgba(255,255,255,0.07)', size = 28, className, style }: { color?: string; size?: number; className?: string; style?: React.CSSProperties }) {
-  const id = useId().replace(/:/g, '');
-  const w = size * Math.sqrt(3), h = size * 3;
-  const hex = (cx: number, cy: number) => {
-    const k = (size * Math.sqrt(3)) / 2;
-    return `M${cx} ${cy - size} L${cx + k} ${cy - size / 2} L${cx + k} ${cy + size / 2} L${cx} ${cy + size} L${cx - k} ${cy + size / 2} L${cx - k} ${cy - size / 2}Z`;
-  };
+/** Money set like a printed check: dollars large, cents small and raised. Screen readers get the plain amount. */
+export function Figure({ cents, sign, size = 'xl', testId, className }: { cents: number; sign?: '+' | '−'; size?: 'xl' | 'lg' | 'md'; testId?: string; className?: string }) {
+  const s = usd(Math.abs(cents)); // "$6,850.00"
+  const dot = s.lastIndexOf('.');
+  const whole = s.slice(0, dot), frac = s.slice(dot + 1);
+  const neg = cents < 0;
+  const prefix = sign || (neg ? '−' : '');
   return (
-    <svg className={className} style={style} aria-hidden="true" width="100%" height="100%">
-      <defs>
-        <pattern id={`hex${id}`} width={w} height={h} patternUnits="userSpaceOnUse">
-          <path d={hex(w / 2, size) + hex(0, size * 2.5) + hex(w, size * 2.5)} fill="none" stroke={color} strokeWidth="1" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#hex${id})`} />
-    </svg>
-  );
-}
-
-/** Icon inside a small hexagon badge. */
-export function HexBadge({ icon: Icon, tone = 'blue', size = 40, label }: { icon: LucideIcon; tone?: Tone; size?: number; label?: string }) {
-  const t = TONES[tone];
-  return (
-    <span className="hexbadge" style={{ width: size, height: size, ['--hb-bg' as any]: t.bg, ['--hb-fg' as any]: t.fg }} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      <Icon size={Math.round(size * 0.46)} strokeWidth={1.75} aria-hidden />
+    // Text content stays exactly "$6,850.00" for tests and copy/paste; the dot is only hidden visually.
+    <span className={`fig fig--${size}${className ? ' ' + className : ''}`} data-testid={testId}>
+      {prefix}{whole}<span className="fig__dot">.</span><span className="fig__c">{frac}</span>
     </span>
   );
 }
 
-export type Tone = 'blue' | 'teal' | 'violet' | 'indigo' | 'cyan' | 'slate' | 'green' | 'pink';
-export const TONES: Record<Tone, { bg: string; fg: string; bar: string }> = {
-  blue: { bg: 'var(--cat-blue-bg)', fg: 'var(--cat-blue)', bar: 'var(--cat-blue)' },
-  teal: { bg: 'var(--cat-teal-bg)', fg: 'var(--cat-teal)', bar: 'var(--cat-teal)' },
-  violet: { bg: 'var(--cat-violet-bg)', fg: 'var(--cat-violet)', bar: 'var(--cat-violet)' },
-  indigo: { bg: 'var(--cat-indigo-bg)', fg: 'var(--cat-indigo)', bar: 'var(--cat-indigo)' },
-  cyan: { bg: 'var(--cat-cyan-bg)', fg: 'var(--cat-cyan)', bar: 'var(--cat-cyan)' },
-  slate: { bg: 'var(--cat-slate-bg)', fg: 'var(--cat-slate)', bar: 'var(--cat-slate)' },
-  green: { bg: 'var(--success-bg)', fg: 'var(--success-text)', bar: 'var(--success)' },
-  pink: { bg: 'var(--cat-pink-bg)', fg: 'var(--cat-pink)', bar: 'var(--cat-pink)' },
-};
+const shortDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export const CATEGORY: Record<string, { icon: LucideIcon; tone: Tone }> = {
-  'Food & drink': { icon: Utensils, tone: 'pink' },
-  Groceries: { icon: ShoppingBasket, tone: 'teal' },
-  Transport: { icon: Car, tone: 'cyan' },
-  Health: { icon: HeartPulse, tone: 'violet' },
-  Shopping: { icon: ShoppingBag, tone: 'indigo' },
-  Entertainment: { icon: Clapperboard, tone: 'violet' },
-  Cash: { icon: Banknote, tone: 'slate' },
-  Bills: { icon: Zap, tone: 'blue' },
-  Housing: { icon: Home, tone: 'slate' },
-  Income: { icon: Briefcase, tone: 'green' },
-  Transfer: { icon: ArrowLeftRight, tone: 'blue' },
-  Refund: { icon: Undo2, tone: 'green' },
-  'Own transfer': { icon: Repeat, tone: 'slate' },
-  Interest: { icon: Percent, tone: 'green' },
-};
-export const categoryOf = (c: string) => CATEGORY[c] || { icon: Receipt, tone: 'slate' as Tone };
-
-/** 30-day balance trend. Pure SVG; stroke stays crisp at any width. */
-export function Sparkline({ points, height = 96, color = '#FFFFFF', fill = 'rgba(255,255,255,0.10)', label }: { points: number[]; height?: number; color?: string; fill?: string; label: string }) {
+/** Single-series balance line with a hover crosshair and readout. */
+export function BalanceLine({ points, height = 120 }: { points: { date: string; balance: number }[]; height?: number }) {
+  const [hover, setHover] = useState<number | null>(null);
   if (points.length < 2) return null;
-  const min = Math.min(...points), max = Math.max(...points);
+  const vals = points.map((p) => p.balance);
+  const min = Math.min(...vals), max = Math.max(...vals);
   const span = max - min || 1;
-  const W = 300, H = 100;
-  const xy = points.map((v, i) => [(i / (points.length - 1)) * W, H - 8 - ((v - min) / span) * (H - 16)]);
-  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const [lx, ly] = xy[xy.length - 1];
+  const W = 1000, H = 100;
+  const xs = (i: number) => (i / (points.length - 1)) * W;
+  const ys = (v: number) => H - 6 - ((v - min) / span) * (H - 12);
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)} ${ys(p.balance).toFixed(1)}`).join(' ');
+  const lowI = vals.indexOf(min);
+  const cur = hover ?? points.length - 1;
+  const move = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left) / r.width) * (points.length - 1));
+    setHover(Math.max(0, Math.min(points.length - 1, i)));
+  };
+  const pct = (i: number) => `${(i / (points.length - 1)) * 100}%`;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={height} role="img" aria-label={label} style={{ display: 'block', overflow: 'visible' }}>
-      <path d={`${line} L${W} ${H} L0 ${H}Z`} fill={fill} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-      <circle cx={lx} cy={ly} r="3.5" fill={color} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <figure className="bline" data-testid="balance-line">
+      <figcaption className="bline__read" aria-live="polite">
+        <span className="text-2">{hover === null ? 'Today' : shortDate(points[cur].date)}</span>
+        <strong className="bob-num">{usd(points[cur].balance)}</strong>
+      </figcaption>
+      <div className="bline__plot" style={{ height }}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height="100%" role="img"
+          aria-label={`Total balance over the last 30 days, from ${usd(vals[0])} to ${usd(vals[vals.length - 1])}, lowest ${usd(min)} on ${shortDate(points[lowI].date)}`}
+          onPointerMove={move} onPointerLeave={() => setHover(null)}>
+          <line x1="0" x2={W} y1={ys(min)} y2={ys(min)} className="bline__base" vectorEffect="non-scaling-stroke" />
+          <path d={line} className="bline__path" vectorEffect="non-scaling-stroke" />
+          {hover !== null && <line x1={xs(cur)} x2={xs(cur)} y1="0" y2={H} className="bline__cross" vectorEffect="non-scaling-stroke" />}
+        </svg>
+        <span className="bline__dot" style={{ left: pct(cur), top: `${(ys(points[cur].balance) / H) * 100}%` }} />
+      </div>
+      <div className="bline__axis small text-2"><span>{shortDate(points[0].date)}</span><span>Low {usd(min)}, {shortDate(points[lowI].date)}</span><span>{shortDate(points[points.length - 1].date)}</span></div>
+    </figure>
   );
 }
 
-/** Horizontal spend bars, one row per category, widths relative to the largest. */
-export function SpendBars({ rows, limit = 6 }: { rows: { category: string; amount: number }[]; limit?: number }) {
+/** Ranked spending list: one hue, magnitude only, values in text ink. */
+export function SpendList({ rows, total, limit = 5 }: { rows: { category: string; amount: number }[]; total: number; limit?: number }) {
   const top = rows.slice(0, limit);
   const rest = rows.slice(limit).reduce((s, r) => s + r.amount, 0);
   const all = rest ? [...top, { category: 'Everything else', amount: rest }] : top;
   const max = Math.max(1, ...all.map((r) => r.amount));
   return (
-    <ul className="spend" data-testid="spend-bars">
-      {all.map((r) => {
-        const c = r.category === 'Everything else' ? { icon: Receipt, tone: 'slate' as Tone } : categoryOf(r.category);
-        return (
-          <li key={r.category} className="spend__row" data-testid={`spend-${r.category.replace(/\W+/g, '-').toLowerCase()}`}>
-            <HexBadge icon={c.icon} tone={c.tone} size={32} />
-            <div className="spend__main">
-              <div className="row-between"><span className="spend__name">{r.category}</span><span className="bob-num spend__amt">{usd(r.amount)}</span></div>
-              <div className="spend__track"><div className="spend__fill" style={{ width: `${Math.max(2, (r.amount / max) * 100)}%`, background: TONES[c.tone].bar }} /></div>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <ol className="spend" data-testid="spend-bars">
+      {all.map((r) => (
+        <li key={r.category} className="spend__row" data-testid={`spend-${r.category.replace(/\W+/g, '-').toLowerCase()}`} title={`${r.category}: ${usd(r.amount)}, ${Math.round((r.amount / (total || 1)) * 100)}% of spending`}>
+          <span className="spend__name">{r.category}</span>
+          <span className="spend__pct small text-2 bob-num">{Math.round((r.amount / (total || 1)) * 100)}%</span>
+          <span className="spend__amt bob-num">{usd(r.amount)}</span>
+          <span className="spend__track" aria-hidden="true"><span className="spend__fill" style={{ width: `${Math.max(1.5, (r.amount / max) * 100)}%` }} /></span>
+        </li>
+      ))}
+    </ol>
   );
+}
+
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function under1000(n: number): string {
+  const h = Math.floor(n / 100), r = n % 100;
+  const rest = r < 20 ? ONES[r] : TENS[Math.floor(r / 10)] + (r % 10 ? '-' + ONES[r % 10] : '');
+  return [h ? ONES[h] + ' hundred' : '', rest].filter(Boolean).join(' ');
+}
+/** 25000 cents -> "Two hundred fifty and 00/100 dollars", as written on a check. */
+export function amountInWords(cents: number): string {
+  if (!isFinite(cents) || cents <= 0) return 'Zero and 00/100 dollars';
+  const d = Math.floor(cents / 100), c = Math.round(cents % 100);
+  const parts: string[] = [];
+  const units: [number, string][] = [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand'], [1, '']];
+  let n = d;
+  for (const [v, name] of units) {
+    const q = Math.floor(n / v);
+    if (q) { parts.push(under1000(q) + (name ? ' ' + name : '')); n -= q * v; }
+  }
+  const words = parts.join(' ') || 'zero';
+  return `${words[0].toUpperCase()}${words.slice(1)} and ${String(c).padStart(2, '0')}/100 dollars`;
 }

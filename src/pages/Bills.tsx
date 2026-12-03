@@ -172,7 +172,7 @@ export function BillsPage() {
 
             <div className="span-7">
               {!sel ? <Card testId="bill-placeholder"><EmptyState icon={Zap} title="Choose a biller" message="Pick one of your billers to see the latest bill and pay it." /></Card> : (
-                <Card title={sel.nickname} subtitle={`${sel.biller.name} · ${sel.biller.fieldLabel} ${sel.consumerNumber}`} testId="bill-panel">
+                <Card title={sel.nickname} subtitle={`${sel.biller.name}, ${sel.biller.fieldLabel} ${sel.consumerNumber}`} testId="bill-panel">
                   <div className="stack">
                     {bill.loading && <div className="row" role="status" data-testid="bill-loading"><Spinner label="Fetching your bill" /><span className="text-2">Fetching your latest bill&hellip;</span></div>}
                     {!bill.loading && bill.error && <Alert tone="warning" title="Couldn&rsquo;t fetch your bill" actions={[{ label: 'Try again', onClick: () => choose(sel), testId: 'bill-fetch-retry' }]} testId="bill-fetch-error">{bill.error}</Alert>}
@@ -191,7 +191,7 @@ export function BillsPage() {
                       <form className="stack" onSubmit={pay} noValidate data-testid="bill-form">
                         <div className="form-grid">
                           <Select label="Pay from" value={form.accountId} onChange={(e) => setForm({ ...form, accountId: e.target.value })} error={errors.accountId} testId="bill-account"
-                            options={(accts.data?.accounts || []).map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)} · ${usd(a.balance)}` }))} />
+                            options={(accts.data?.accounts || []).map((a) => ({ value: a.id, label: `${a.name} ${maskAccount(a.number)}, ${usd(a.balance)}` }))} />
                           <TextInput label="Amount ($)" inputMode="decimal" value={form.amount} onChange={(e) => { setForm({ ...form, amount: e.target.value }); setErrors({}); }} error={errors.amount} testId="bill-amount-input" hint={bill.data ? 'Prefilled from your bill. You can change it.' : 'Enter the amount to pay.'} />
                         </div>
                         <RadioGroup label="When" name="when" inline value={form.when} onChange={(v) => setForm({ ...form, when: v })} testId="bill-when"

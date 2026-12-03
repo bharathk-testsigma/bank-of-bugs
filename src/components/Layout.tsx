@@ -5,23 +5,22 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../app/auth';
 import { LogoMark, Wordmark } from './Logo';
-import { HexLattice } from './Visuals';
 import { Drawer } from './ui';
 
 const I = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const;
 
 export const NAV = [
-  { to: '/', label: 'Dashboard', icon: Home, id: 'dashboard' },
+  { to: '/', label: 'Home', icon: Home, id: 'dashboard' },
   { to: '/accounts', label: 'Accounts', icon: Wallet, id: 'accounts' },
   { to: '/transfer', label: 'Send money', icon: Send, id: 'transfer' },
   { to: '/recipients', label: 'Recipients', icon: Users, id: 'recipients' },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, id: 'transactions' },
   { to: '/cards', label: 'Cards', icon: CreditCard, id: 'cards' },
-  { to: '/bills', label: 'Bill payments', icon: Zap, id: 'bills' },
+  { to: '/bills', label: 'Bills', icon: Zap, id: 'bills' },
   { to: '/statements', label: 'Statements', icon: FileText, id: 'statements' },
 ];
 const NAV2 = [
-  { to: '/support', label: 'Help & support', icon: HelpCircle, id: 'support' },
+  { to: '/support', label: 'Help', icon: HelpCircle, id: 'support' },
   { to: '/settings', label: 'Settings', icon: Settings, id: 'settings' },
 ];
 
@@ -84,23 +83,24 @@ export function AppShell() {
   if (!ready) return <div className="content" role="status" aria-label="Loading" />;
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return (
-    <div className="shell">
+    <div className="shell shell--bar">
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-      <aside className="sidebar" aria-label="Main navigation">
-        <HexLattice className="sidebar__lattice" color="rgba(255,255,255,0.06)" size={22} />
-        <Link to="/" className="sidebar__brand" data-testid="brand-home"><LogoMark size={34} /><Wordmark /></Link>
-        <nav aria-label="Primary"><NavItems /></nav>
-        <div className="sidebar__foot">Bank of Bugs is a simulated bank for testing. No real money moves.</div>
-      </aside>
-      <div className="main">
-        <header className="topbar">
-          <Link to="/" className="topbar__brand" aria-label="Bank of Bugs home"><LogoMark size={28} variant="light" /><span>Bank of Bugs</span></Link>
+      <header className="bar">
+        <div className="bar__in">
+          <Link to="/" className="bar__brand" data-testid="brand-home" aria-label="Bank of Bugs home"><LogoMark size={30} /><Wordmark size={17} /></Link>
+          <nav aria-label="Primary" className="bar__nav">
+            {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="bar__link" data-testid={`nav-${n.id}`}>{n.label}</NavLink>)}
+          </nav>
           <div className="grow" />
-          <NavLink to="/notifications" className="icon-btn" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="nav-notifications">
+          <NavLink to="/support" className="bar__link bar__link--quiet" data-testid="nav-support">Help</NavLink>
+          <NavLink to="/settings" className="bar__icon" aria-label="Settings" data-testid="nav-settings"><Settings {...I} /></NavLink>
+          <NavLink to="/notifications" className="bar__icon" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="nav-notifications">
             <Bell {...I} />{unread > 0 && <span className="dot-count" data-testid="notifications-unread">{unread > 99 ? '99+' : unread}</span>}
           </NavLink>
           <UserMenu />
-        </header>
+        </div>
+      </header>
+      <div className="main">
         <main id="main" className="content" tabIndex={-1}><Outlet /></main>
       </div>
       <nav className="bottom-nav" aria-label="Mobile">
