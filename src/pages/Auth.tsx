@@ -13,7 +13,7 @@ const TEST_USERS = [
   { id: 'avery', email: 'avery@bankofbugs.test', name: 'Avery', role: 'Everyday' },
   { id: 'nina', email: 'nina@bankofbugs.test', name: 'Nina', role: 'New' },
   { id: 'paige', email: 'paige@bankofbugs.test', name: 'Paige', role: 'Power' },
-  { id: 'owen', email: 'owen@bankofbugs.test', name: 'Owen', role: 'Low funds' },
+  { id: 'owen', email: 'owen@bankofbugs.test', name: 'Owen', role: 'Low cash' },
   { id: 'leo', email: 'leo@bankofbugs.test', name: 'Leo', role: 'Locked' },
 ];
 

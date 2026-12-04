@@ -21,7 +21,8 @@ export function AccountsPage() {
       {loading && !data ? <div className="tiles"><Skeleton variant="rect" height="200px" /><Skeleton variant="rect" height="200px" /></div> : (
         <div className="acct-list" data-testid="accounts-list">
           {data?.accounts.map((a) => (
-            <section key={a.id} className="sheet acct-row" aria-labelledby={`acct-${a.id}`} data-testid={`account-card-${a.type}`}>
+            <section key={a.id} className="sheet acct-row" style={{ position: 'relative' }} aria-labelledby={`acct-${a.id}`} data-testid={`account-card-${a.type}`}>
+              {(a.monthIn || a.monthOut) ? <span className={`tag${a.monthIn - a.monthOut < 0 ? ' tag--coral' : ''}`} data-testid={`account-net-${a.type}`}>{a.monthIn - a.monthOut < 0 ? '\u2193 ' : '\u2191 '}{usd(Math.abs(a.monthIn - a.monthOut))} this month</span> : null}
               <div className="acct-row__id">
                 <h2 id={`acct-${a.id}`}>{a.name}</h2>
                 <p className="small text-2 bob-num">{maskAccount(a.number)}, routing {a.routing}</p>
