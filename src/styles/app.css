@@ -438,3 +438,47 @@ body.pg-dark { background: var(--bg); color: var(--text); }
 @media (max-width: 640px) { .card-list { grid-template-columns: 1fr; } .card-pick, .pcard { width: 100%; } }
 a.bob-btn { text-decoration: none; }
 .grid-12 { align-items: start; }
+
+/* Sign-in backdrop: components under a test runner's highlight */
+.auth__panel { position: relative; overflow: hidden; background: var(--bg); }
+.auth__box { position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 36px 36px 32px; max-width: 460px; box-shadow: 0 1px 2px rgba(14,27,51,.06), 0 16px 40px rgba(14,27,51,.10); }
+.specs { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+.spec { position: absolute; opacity: .78; outline: 1.5px dashed #2F6BFF; outline-offset: 5px; border-radius: 8px; }
+.spec__tag { position: absolute; left: -6px; top: -29px; background: #2F6BFF; color: #fff; font: 600 11px/18px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 6px; border-radius: 3px; white-space: nowrap; }
+.spec small { display: block; color: var(--text-2); font-size: 12px; line-height: 16px; }
+.spec strong { font-weight: 600; font-size: 14px; }
+.spec--otp { top: 7%; left: 6%; }
+.spec--amount { top: 6%; right: 5%; width: 250px; }
+.spec--badges { top: 24%; left: -24px; }
+.spec--routing { top: 25%; right: -40px; width: 230px; }
+.spec--row { bottom: 22%; left: -50px; width: 300px; }
+.spec--toggle { bottom: 24%; right: -30px; width: 270px; }
+.spec--check { bottom: 5%; left: 7%; width: 300px; }
+.spec--btn { bottom: 8%; right: 9%; }
+.sp-otp { display: flex; gap: 6px; }
+.sp-otp span { width: 38px; height: 46px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+.sp-otp span.is-on { border: 2px solid var(--primary); }
+.sp-field { display: flex; flex-direction: column; gap: 6px; }
+.sp-lbl { font-weight: 600; font-size: 13px; }
+.sp-input { height: 40px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); padding: 0 12px; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+.sp-input.is-bad { border: 2px solid var(--error, #C62828); }
+.sp-err { color: var(--error-text, #B42318); font-size: 12px; line-height: 16px; }
+.sp-ok { color: var(--success-text); font-size: 12px; }
+.sp-badges { display: flex; gap: 6px; }
+.sp-badges span { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+.sp-badges .t-ok { color: var(--success-text); } .sp-badges .t-wait { color: #9A5B00; } .sp-badges .t-bad { color: #B42318; } .sp-badges .t-rev { color: var(--text-2); }
+.sp-row, .sp-toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.sp-row b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.sp-toggle i { width: 40px; height: 24px; border-radius: 999px; background: var(--primary); position: relative; flex: none; }
+.sp-toggle i::after { content: ''; position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.sp-check { background: #FBFCFE; border: 1px solid #C9D2DF; border-radius: 6px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; color: #0E1B33; }
+.sp-check small { grid-column: 1 / -1; }
+.sp-check strong { border-bottom: 1px solid #8994A6; }
+.sp-check b { border: 1px solid #8994A6; border-radius: 3px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+.sp-check em { grid-column: 1 / -1; font-size: 12px; margin-top: 8px; border-bottom: 1px solid #8994A6; }
+.sp-btn { display: inline-flex; height: 44px; align-items: center; padding: 0 18px; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 600; }
+.auth__brand { justify-content: flex-start; gap: 56px; }
+.auth__brand h2 { font-size: 30px; line-height: 38px; }
+.auth__foot { margin-top: auto !important; }
+@media (max-width: 1180px) { .spec--routing, .spec--toggle, .spec--badges { display: none; } }
+@media (max-width: 900px) { .specs { display: none; } .auth__box { border: 0; padding: 8px 0; background: transparent; } .auth__panel { background: var(--surface); } }

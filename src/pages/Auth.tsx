@@ -17,6 +17,36 @@ const TEST_USERS = [
   { id: 'leo', email: 'leo@bankofbugs.test', name: 'Leo Martinez', role: 'Locked', note: 'Sign-in is refused' },
 ];
 
+/** Backdrop for the sign-in panel: real Bank of Bugs components, outlined the way a test runner highlights them, each tagged with its real data-testid. Decorative only. */
+function Specimens() {
+  return (
+    <div className="specs" aria-hidden="true">
+      <div className="spec spec--otp"><span className="spec__tag">login-otp-0</span>
+        <div className="sp-otp">{'123456'.split('').map((d, i) => <span key={i} className={i === 0 ? 'is-on' : ''}>{d}</span>)}</div>
+      </div>
+      <div className="spec spec--amount"><span className="spec__tag">transfer-amount-input</span>
+        <div className="sp-field"><span className="sp-lbl">Amount ($)</span><span className="sp-input is-bad">13.00</span><span className="sp-err">This payment failed at the bank. No money left your account.</span></div>
+      </div>
+      <div className="spec spec--badges"><span className="spec__tag">txn-row-BOB10000142-status</span>
+        <div className="sp-badges"><span className="t-ok">Completed</span><span className="t-wait">Pending</span><span className="t-bad">Failed</span><span className="t-rev">Reversed</span></div>
+      </div>
+      <div className="spec spec--row"><span className="spec__tag">txn-row-BOB10000139</span>
+        <div className="sp-row"><span><strong>Maple Court Apartments</strong><small>Housing, 10:54 AM</small></span><b>{'\u2212'}$2,150.00</b></div>
+      </div>
+      <div className="spec spec--toggle"><span className="spec__tag">card-toggle-contactless</span>
+        <div className="sp-toggle"><span><strong>Contactless payments</strong><small>Tap to pay at checkout.</small></span><i /></div>
+      </div>
+      <div className="spec spec--check"><span className="spec__tag">summary-amount</span>
+        <div className="sp-check"><small>Pay to the order of</small><strong>Jordan Lee</strong><b>$250.00</b><em>Two hundred fifty and 00/100 dollars</em></div>
+      </div>
+      <div className="spec spec--btn"><span className="spec__tag">quick-send</span><span className="sp-btn">Send money</span></div>
+      <div className="spec spec--routing"><span className="spec__tag">recipient-routing-input</span>
+        <div className="sp-field"><span className="sp-lbl">Routing number</span><span className="sp-input">112000134</span><span className="sp-ok">Bank of Bugs, San Francisco, CA</span></div>
+      </div>
+    </div>
+  );
+}
+
 function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (email: string) => void }) {
   const navigate = useNavigate();
   const pick = (email: string) => (onPick ? onPick(email) : navigate('/login', { state: { email } }));
@@ -25,8 +55,8 @@ function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (
       <section className="auth__brand" aria-labelledby="test-users-h">
         <Link to="/login" className="auth__logo" aria-label="Bank of Bugs"><LogoMark size={36} /><Wordmark size={19} /></Link>
         <div className="auth__dir">
-          <h2 id="test-users-h">A bank that exists to be tested.</h2>
-          <p>Real flows, real rules and real failures, with no real money. Pick a test customer to sign in as.</p>
+          <h2 id="test-users-h">Test customers</h2>
+          <p>Each one is set up for a different kind of test. Use fills in the form for you.</p>
           <ul className="testers" data-testid="login-demo-users">
             {TEST_USERS.map((u) => (
               <li key={u.id}>
@@ -43,6 +73,7 @@ function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (
         <p className="auth__foot"><Link to="/playground" data-testid="login-playground-link">Testing playground</Link>: reset data, add latency, force failures.</p>
       </section>
       <main className="auth__panel" id="main">
+        <Specimens />
         <div className="auth__box">
           <div className="row topbar__brand" style={{ display: 'flex' }}><LogoMark size={32} variant="light" /><strong>Bank of Bugs</strong></div>
           {children}
