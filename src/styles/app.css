@@ -515,3 +515,47 @@ a.bob-btn { text-decoration: none; }
 .check { position: relative; }
 .stamp { position: absolute; right: 20px; bottom: 14px; transform: rotate(-6deg); border: 2px solid #B42318; color: #B42318; border-radius: 6px; padding: 2px 8px; font: 800 12px/18px var(--font-sans); opacity: .75; pointer-events: none; }
 @media (max-width: 900px) { .sticker { top: -6px; right: 0; width: 70px; height: 70px; font-size: 11px; line-height: 13px; } }
+
+/* ===== Sign-in, take three: the shelf ===== */
+.auth--shelf { grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr); background: #FFFFFF; }
+.auth--shelf .auth__panel { background: #FFFFFF; overflow: visible; }
+.auth--shelf .auth__box { background: transparent; border: 0; box-shadow: none; padding: 0; max-width: 400px; }
+.shelf { background: #E7EEFC; color: #0E1B33; padding: 36px 48px 48px; display: flex; flex-direction: column; gap: 32px; min-height: 100vh; }
+.shelf__logo { display: inline-flex; align-items: center; gap: 10px; color: #0E1B33; text-decoration: none; font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
+.shelf__intro h2 { font: 800 44px/48px var(--font-sans); letter-spacing: -.035em; }
+.shelf__intro p { margin-top: 12px; font-size: 17px; line-height: 26px; color: #36445E; max-width: 440px; }
+.packs { list-style: none; margin: auto 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: end; }
+.pack { position: relative; border-radius: 22px 22px 14px 14px; padding: 30px 18px 18px; display: flex; flex-direction: column; min-height: 400px; color: #0E1B33; }
+.pack:nth-child(2) { min-height: 440px; }
+.pack--checking { background: #9DBBFF; }
+.pack--savings { background: #A9DCC7; }
+.pack--card { background: #C7BEF5; }
+.pack__seal { position: absolute; left: 14px; right: 14px; top: 10px; height: 8px; border-top: 2px dotted rgba(14,27,51,.35); border-bottom: 2px dotted rgba(14,27,51,.35); }
+.pack__brand { display: inline-flex; align-items: center; gap: 6px; font: 700 12px/16px var(--font-sans); margin-top: 6px; }
+.pack__name { font: 800 34px/36px var(--font-sans); letter-spacing: -.035em; margin-top: 18px; }
+.pack__line { margin-top: 6px; font-weight: 600; font-size: 15px; line-height: 20px; }
+.pack__label { margin-top: auto; background: #FFFFFF; border: 2px solid #0E1B33; border-radius: 10px; padding: 12px 12px 10px; font-size: 13px; line-height: 18px; }
+.pack__label p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid #0E1B33; }
+.pack__label strong { font-weight: 800; }
+.picker { margin-top: 8px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+.picker h2 { font: 700 15px/20px var(--font-sans); }
+.picker__row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.picker__btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.picker__btn strong { font-weight: 700; font-size: 14px; line-height: 18px; }
+.picker__btn span { font-size: 12px; line-height: 16px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.picker__btn:hover { border-color: var(--text); }
+.picker__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.picker b { color: var(--text); }
+[data-theme="dark"] .auth--shelf, [data-theme="dark"] .auth--shelf .auth__panel { background: var(--surface); }
+@media (max-width: 1180px) { .pack__label { font-size: 12px; } .pack__name { font-size: 28px; } .shelf { padding: 32px; } .shelf__intro h2 { font-size: 36px; line-height: 40px; } }
+@media (max-width: 900px) {
+  .auth--shelf { grid-template-columns: 1fr; }
+  .shelf { order: 2; min-height: 0; padding: 28px 20px; }
+  .packs { grid-template-columns: repeat(3, 240px); overflow-x: auto; padding-bottom: 6px; }
+  .pack, .pack:nth-child(2) { min-height: 360px; }
+  .picker__row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.auth--shelf .auth__box { max-width: 440px; }
+.pack { min-height: 360px; } .pack:nth-child(2) { min-height: 400px; }
+@media (max-width: 1320px) { .pack__name { font-size: 26px; line-height: 30px; letter-spacing: -.025em; } .pack { padding: 28px 14px 14px; } }

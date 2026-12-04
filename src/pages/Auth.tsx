@@ -10,80 +10,67 @@ import { OtpPanel } from '../components/Otp';
 import { Alert, Button, Checkbox, PasswordInput, TextInput } from '../components/ui';
 
 const TEST_USERS = [
-  { id: 'avery', email: 'avery@bankofbugs.test', name: 'Avery Johnson', role: 'Everyday customer', note: 'Checking and savings, paychecks, rent, two cards' },
-  { id: 'nina', email: 'nina@bankofbugs.test', name: 'Nina Brooks', role: 'Brand new', note: 'Zero balance, no history: every empty state' },
-  { id: 'paige', email: 'paige@bankofbugs.test', name: 'Paige Sullivan', role: 'Power user', note: '540 transactions, high limits, an expired card' },
-  { id: 'owen', email: 'owen@bankofbugs.test', name: 'Owen Carter', role: 'Low balance', note: '$84.75, failed payments, a frozen card' },
-  { id: 'leo', email: 'leo@bankofbugs.test', name: 'Leo Martinez', role: 'Locked', note: 'Sign-in is refused' },
+  { id: 'avery', email: 'avery@bankofbugs.test', name: 'Avery', role: 'Everyday' },
+  { id: 'nina', email: 'nina@bankofbugs.test', name: 'Nina', role: 'New' },
+  { id: 'paige', email: 'paige@bankofbugs.test', name: 'Paige', role: 'Power' },
+  { id: 'owen', email: 'owen@bankofbugs.test', name: 'Owen', role: 'Low funds' },
+  { id: 'leo', email: 'leo@bankofbugs.test', name: 'Leo', role: 'Locked' },
 ];
 
-/** Backdrop for the sign-in panel: real Bank of Bugs components, outlined the way a test runner highlights them, each tagged with its real data-testid. Decorative only. */
-function Specimens() {
+const PACKS = [
+  { id: 'checking', name: 'Checking', line: 'For everyday money.', ingredients: 'Instant and ACH transfers, bill pay, up to $5,000 a transfer.', free: 'monthly fees' },
+  { id: 'savings', name: 'Savings', line: 'For money that stays put.', ingredients: 'Moves to checking in seconds, monthly statements.', free: 'minimum balances' },
+  { id: 'card', name: 'Debit card', line: 'Visa or Mastercard.', ingredients: 'One-tap freeze, your own limits, contactless.', free: 'foreign spending (until you say so)' },
+];
+
+/** The products, shown like packaged goods with everything printed on the front. */
+function Shelf() {
   return (
-    <div className="specs" aria-hidden="true">
-      <div className="spec spec--otp"><span className="spec__tag">login-otp-0</span>
-        <div className="sp-otp">{'123456'.split('').map((d, i) => <span key={i} className={i === 0 ? 'is-on' : ''}>{d}</span>)}</div>
+    <section className="shelf" aria-labelledby="shelf-h">
+      <Link to="/login" className="shelf__logo" aria-label="Bank of Bugs"><LogoMark size={36} /><span>Bank of Bugs</span></Link>
+      <div className="shelf__intro">
+        <h2 id="shelf-h">Three products.<br />Everything on the front.</h2>
+        <p>No fine print on the back. The money is pretend, the rules are real.</p>
       </div>
-      <div className="spec spec--amount"><span className="spec__tag">transfer-amount-input</span>
-        <div className="sp-field"><span className="sp-lbl">Amount ($)</span><span className="sp-input is-bad">13.00</span><span className="sp-err">This payment failed at the bank. No money left your account.</span></div>
-      </div>
-      <div className="spec spec--badges"><span className="spec__tag">txn-row-BOB10000142-status</span>
-        <div className="sp-badges"><span className="t-ok">Completed</span><span className="t-wait">Pending</span><span className="t-bad">Failed</span><span className="t-rev">Reversed</span></div>
-      </div>
-      <div className="spec spec--row"><span className="spec__tag">txn-row-BOB10000139</span>
-        <div className="sp-row"><span><strong>Maple Court Apartments</strong><small>Housing, 10:54 AM</small></span><b>{'\u2212'}$2,150.00</b></div>
-      </div>
-      <div className="spec spec--toggle"><span className="spec__tag">card-toggle-contactless</span>
-        <div className="sp-toggle"><span><strong>Contactless payments</strong><small>Tap to pay at checkout.</small></span><i /></div>
-      </div>
-      <div className="spec spec--check"><span className="spec__tag">summary-amount</span>
-        <div className="sp-check"><small>Pay to the order of</small><strong>Jordan Lee</strong><b>$250.00</b><em>Two hundred fifty and 00/100 dollars</em></div>
-      </div>
-      <div className="spec spec--btn"><span className="spec__tag">quick-send</span><span className="sp-btn">Send money</span></div>
-      <div className="spec spec--routing"><span className="spec__tag">recipient-routing-input</span>
-        <div className="sp-field"><span className="sp-lbl">Routing number</span><span className="sp-input">112000134</span><span className="sp-ok">Bank of Bugs, San Francisco, CA</span></div>
-      </div>
-    </div>
+      <ul className="packs">
+        {PACKS.map((p) => (
+          <li key={p.id} className={`pack pack--${p.id}`} data-testid={`pack-${p.id}`}>
+            <span className="pack__seal" aria-hidden="true" />
+            <span className="pack__brand"><LogoMark size={18} />Bank of Bugs</span>
+            <h3 className="pack__name">{p.name}</h3>
+            <p className="pack__line">{p.line}</p>
+            <div className="pack__label">
+              <p><strong>Ingredients:</strong> {p.ingredients}</p>
+              <p className="pack__free"><strong>Free from:</strong> {p.free}.</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (email: string) => void }) {
-  const navigate = useNavigate();
-  const pick = (email: string) => (onPick ? onPick(email) : navigate('/login', { state: { email } }));
   return (
-    <div className="auth">
-      <section className="auth__brand" aria-labelledby="test-users-h">
-        <Link to="/login" className="auth__logo" aria-label="Bank of Bugs"><LogoMark size={36} /><Wordmark size={19} /></Link>
-        <div className="auth__dir">
-          <h2 id="test-users-h">Test customers</h2>
-          <p>Each one is set up for a different kind of test. Use fills in the form for you.</p>
-          <ul className="testers" data-testid="login-demo-users">
-            {TEST_USERS.map((u) => (
-              <li key={u.id}>
-                <div className="testers__who"><strong>{u.name}</strong><span className="testers__role">{u.role}</span><span className="testers__note">{u.note}</span></div>
-                <button type="button" className="testers__use" onClick={() => pick(u.email)} data-testid={`login-use-${u.id}`} aria-label={`Use ${u.name}, ${u.email}`}>Use</button>
-              </li>
-            ))}
-          </ul>
-          <section className="declare" aria-labelledby="declare-h" data-testid="login-declared-bugs">
-            <h3 id="declare-h">Every bug, declared upfront.</h3>
-            <p className="declare__list">
-              <span className="declare__k">Ingredients:</span> password <b>Test@1234</b>, code <b>123456</b> (works), code <b>000000</b> (expired),
-              {' '}<b>$13</b> (always fails), <b>$777</b> (stays pending for a minute), <b>$666</b> (reversed a minute later),
-              {' '}the same transfer twice in 2 minutes (we ask first), account <b>00000000</b> (doesn&rsquo;t exist),
-              {' '}bill numbers ending <b>00</b> (biller is down) or <b>11</b> (nothing due), 3 wrong passwords (locked for 15 minutes).
-            </p>
-            <p className="declare__free"><span className="declare__k">Free from:</span> real money, real banks, trackers. <span className="declare__aside">(Your data never leaves this browser.)</span></p>
-          </section>
-        </div>
-        <p className="auth__foot"><Link to="/playground" data-testid="login-playground-link">Testing playground</Link>: reset data, add latency, force failures.</p>
-      </section>
+    <div className="auth auth--shelf">
+      <Shelf />
       <main className="auth__panel" id="main">
-        <Specimens />
         <div className="auth__box">
-          <span className="sticker" aria-hidden="true">0 real<br />dollars</span>
           <div className="row topbar__brand" style={{ display: 'flex' }}><LogoMark size={32} variant="light" /><strong>Bank of Bugs</strong></div>
           {children}
+          {onPick && (
+            <section className="picker" aria-labelledby="picker-h" data-testid="login-demo-users">
+              <h2 id="picker-h">Or sign in as a test customer</h2>
+              <div className="picker__row">
+                {TEST_USERS.map((u) => (
+                  <button key={u.id} type="button" className="picker__btn" onClick={() => onPick(u.email)} data-testid={`login-use-${u.id}`} aria-label={`Use ${u.name}, ${u.role.toLowerCase()}, ${u.email}`}>
+                    <strong>{u.name}</strong><span>{u.role}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="small text-2">Password <b className="bob-num">Test@1234</b>, verification code <b className="bob-num">123456</b>. Need failures on purpose? Use the <Link to="/playground" data-testid="login-playground-link">testing playground</Link>.</p>
+            </section>
+          )}
         </div>
       </main>
     </div>
