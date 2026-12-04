@@ -1,7 +1,7 @@
 // Deterministic seed data. Same input, same bank, every time: tests can hard-code these values.
 import type { Account, Recipient, BillPayment, Biller, Card, DB, Notification, Ticket, Txn, User, UserBiller, PlaygroundConfig } from './types';
 
-export const SEED_VERSION = 6;
+export const SEED_VERSION = 7;
 /** Every seeded record is dated relative to this fixed moment: Dec 1, 2026, 10:00 a.m. Eastern. */
 export const SEED_NOW = Date.UTC(2026, 11, 1, 15, 0, 0);
 const DAY = 86_400_000;
@@ -184,7 +184,9 @@ function seedTransactions(ctx: Ctx, p: Profile) {
       const b = pick(recips);
       push({ accountId: acct.id, direction: 'debit', amount: between(20, 600), counterparty: b.name, category: 'Transfer', method: rng() < 0.7 ? 'Instant' : 'ACH', status: 'success', createdAt: at, recipientId: b.id, remarks: pick(['Dinner split', 'Trip share', 'Gift', 'Loan repayment', '']) });
     } else if (roll < 0.2) {
-      push({ accountId: acct.id, direction: 'credit', amount: between(15, 400), counterparty: pick(['Jordan Lee', 'Sam Rivera', 'Chris Walker', 'Taylor Kim', 'Refund, Home Goods Mart']), category: rng() < 0.7 ? 'Transfer' : 'Refund', method: 'Instant', status: 'success', createdAt: at });
+      const who = pick(['Jordan Lee', 'Sam Rivera', 'Chris Walker', 'Taylor Kim', 'Refund, Home Goods Mart']);
+      const refund = who.startsWith('Refund');
+      push({ accountId: acct.id, direction: 'credit', amount: between(15, 400), counterparty: who, category: refund ? 'Refund' : 'Transfer', method: refund ? 'Debit card' : 'Instant', status: 'success', createdAt: at });
     } else {
       const [name, category, method, min, max] = pick(SPEND);
       push({ accountId: acct.id, direction: 'debit', amount: between(min, max, category), counterparty: name, category, method, status: 'success', createdAt: at });
@@ -193,9 +195,12 @@ function seedTransactions(ctx: Ctx, p: Profile) {
   // Profile-specific edge cases
   if (user.id === 'u_owen') {
     push({ accountId: main.id, direction: 'debit', amount: r(250), counterparty: 'Diego Ramos', category: 'Transfer', method: 'Instant', status: 'failed', createdAt: SEED_NOW - 2 * DAY, failureReason: 'Not enough balance.', remarks: 'Rent share' });
-    push({ accountId: main.id, direction: 'debit', amount: r(13), counterparty: 'Mia Thompson', category: 'Transfer', method: 'Instant', status: 'failed', createdAt: SEED_NOW - 4 * DAY, failureReason: 'The bank could not complete this transfer.' });
+    push({ accountId: main.id, direction: 'debit', amount: r(13), counterparty: 'Mia Thompson', category: 'Transfer', method: 'Instant', status: 'failed', createdAt: SEED_NOW - 4 * DAY, failureReason: 'The bank could not complete this transfer.', recipientId: recips.find((b) => b.name === 'Mia Thompson')?.id });
     push({ accountId: main.id, direction: 'debit', amount: r(666), counterparty: 'Home Goods Mart', category: 'Shopping', method: 'Debit card', status: 'reversed', createdAt: SEED_NOW - 6 * DAY, remarks: 'Reversed by merchant' });
     push({ accountId: main.id, direction: 'credit', amount: r(666), counterparty: 'Reversal, Home Goods Mart', category: 'Refund', method: 'Debit card', status: 'success', createdAt: SEED_NOW - 6 * DAY + 3_600_000 });
+  }
+  if (user.id === 'u_avery') {
+    push({ accountId: main.id, direction: 'debit', amount: r(118.4), counterparty: 'Volt Power Company', category: 'Bills', method: 'Bill pay', status: 'success', createdAt: SEED_NOW - 25 * DAY, remarks: 'Home electric' });
   }
   if (user.id === 'u_paige') {
     push({ accountId: main.id, direction: 'debit', amount: r(4500), counterparty: 'Marcus Bell', category: 'Transfer', method: 'ACH', status: 'pending', createdAt: SEED_NOW - 0.2 * DAY, remarks: 'Held for review' });
@@ -203,12 +208,23 @@ function seedTransactions(ctx: Ctx, p: Profile) {
   }
   out.sort((a, b) => a.createdAt - b.createdAt);
   // Running balances: walk backwards from today's balance per account
-  for (const acct of accounts) {
-    let bal = acct.balance;
+  // Reversed debits did leave the account (their reversal credit brought the money back), so they count; failed ones never moved money.
+  const walk = (acct: typeof accounts[number]) => {
+    let bal = acct.balance, low = Infinity;
     const mine = out.filter((t) => t.accountId === acct.id).sort((a, b) => b.createdAt - a.createdAt);
     for (const t of mine) {
-      t.balanceAfter = bal;
-      if (t.status === 'success' || t.status === 'pending') bal += t.direction === 'debit' ? t.amount : -t.amount;
+      t.balanceAfter = bal; low = Math.min(low, bal);
+      if (t.status !== 'failed') bal += t.direction === 'debit' ? t.amount : -t.amount;
+    }
+    return Math.min(low, bal);
+  };
+  for (const acct of accounts) {
+    const low = walk(acct);
+    // Never let the seeded history overdraw: a recent card payoff lifts every earlier balance above $25
+    if (low < r(25)) {
+      out.push({ id: '', userId: user.id, remarks: 'Card payment', accountId: acct.id, direction: 'debit', amount: r(25) - low + r(Math.round(rng() * 60)), counterparty: 'Visa card payment', category: 'Bills', method: 'Bill pay', status: 'success', createdAt: SEED_NOW - 0.4 * DAY });
+      out.sort((a, b) => a.createdAt - b.createdAt);
+      walk(acct);
     }
   }
   for (const t of out) t.id = ref();
@@ -258,7 +274,7 @@ function seedBills({ db, user, accounts, id }: Ctx) {
   }
   if (user.id === 'u_avery') {
     const [volt] = db.userBillers.filter((u) => u.userId === user.id);
-    db.billPayments.push({ id: id('pay'), userId: user.id, userBillerId: volt.id, accountId: accounts[0].id, amount: r(118.4), status: 'paid', attempts: 1, createdAt: SEED_NOW - 25 * DAY, updatedAt: SEED_NOW - 25 * DAY });
+    db.billPayments.push({ id: id('pay'), userId: user.id, userBillerId: volt.id, accountId: accounts[0].id, amount: r(118.4), status: 'paid', attempts: 1, createdAt: SEED_NOW - 25 * DAY, updatedAt: SEED_NOW - 25 * DAY, txnId: db.transactions.find((t) => t.userId === user.id && t.counterparty === 'Volt Power Company' && t.amount === r(118.4))?.id });
   }
 }
 

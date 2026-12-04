@@ -13,11 +13,13 @@ type MyBiller = UserBiller & { biller: Biller };
 type Bill = { amount: number; dueDate: string; billNumber: string; period: string; customerName: string } | null;
 type Payment = { id: string; status: string; amount: number; scheduledFor?: string; attempts: number; nickname: string; billerName: string; updatedAt: number; failureReason?: string; txnId?: string };
 const CATS: Record<string, string> = { electricity: 'Electric', water: 'Water', mobile: 'Mobile phone', broadband: 'Internet', gas: 'Gas', dth: 'TV' };
-const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-const in90 = () => new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+const localDay = (offsetDays: number) => { const d = new Date(); d.setDate(d.getDate() + offsetDays); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const tomorrow = () => localDay(1);
+const in90 = () => localDay(90);
+const usDate = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export function BillsPage() {
-  useDocumentTitle('Bill payments');
+  useDocumentTitle("Bills");
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'pay';
@@ -70,7 +72,7 @@ export function BillsPage() {
       const r = await api<any>('POST', '/bills/pay', { userBillerId: sel.id, accountId: form.accountId, amount: form.amount, scheduleFor: form.when === 'later' ? form.date : undefined });
       if (r.scheduled) {
         toast({ tone: 'success', title: 'Payment scheduled', message: `${usd(r.payment.amount)} to ${sel.biller.name} on ${form.date}.` });
-        setOutcome({ ok: true, message: `Scheduled for ${form.date}. You can cancel it any time before then from the Scheduled tab.` });
+        setOutcome({ ok: true, message: `Scheduled for ${usDate(form.date)}. You can cancel it any time before then from the Scheduled tab.` });
         payments.reload(true);
       } else setOtp({ challenge: r.challenge, amount: r.review.amount });
     } catch (err) {
@@ -148,7 +150,7 @@ export function BillsPage() {
 
   return (
     <>
-      <PageHeader title="Bill payments" subtitle="Pay electricity, mobile, broadband and more." actions={<Button icon={Plus} onClick={() => setAdding(true)} testId="biller-add">Add biller</Button>} />
+      <PageHeader title="Bills" subtitle="Pay utilities, phone, internet and more." actions={<Button icon={Plus} onClick={() => setAdding(true)} testId="biller-add">Add biller</Button>} />
       <div className="stack-lg">
         <Tabs label="Bill payment sections" testId="bills-tabs" active={tab} onChange={(id) => setParams(id === 'pay' ? {} : { tab: id }, { replace: true })}
           tabs={[{ id: 'pay', label: 'Pay a bill' }, { id: 'scheduled', label: 'Scheduled', count: scheduled.length }, { id: 'history', label: 'History', count: history.length }]} />

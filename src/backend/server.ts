@@ -25,6 +25,12 @@ type Handler = (c: Ctx, params: Record<string, string>) => any;
 
 function newId(db: DB, prefix: string) { db.seq += 1; return `${prefix}_${db.seq}`; }
 function newRef(db: DB) { db.seq += 1; return 'BGS' + (20_000_000 + db.seq); }
+/** Completes a card number with its Luhn check digit. */
+export function luhnComplete(partial: string) {
+  let sum = 0;
+  for (let i = 0; i < partial.length; i++) { let d = Number(partial[partial.length - 1 - i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
+  return partial + String((10 - (sum % 10)) % 10);
+}
 function token() { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); }
 
 export function publicUser(u: User): PublicUser { const { password, ...rest } = u; return { ...rest, ssn: '\u2022\u2022\u2022-\u2022\u2022-' + u.ssn.slice(-4) }; }
@@ -77,6 +83,7 @@ function useChallenge(c: Ctx, id: string, purpose: string, code: string | undefi
   if (challenge.requiresOtp) {
     const otp = str(code);
     if (!/^\d{6}$/.test(otp)) fail(400, 'OTP_FORMAT', 'Enter the 6-digit code.', 'otp');
+    if (otp === OTP_EXPIRED) { challenge.expiresAt = Math.min(challenge.expiresAt, c.now - 1); c.dirty = true; }
     if (otp === OTP_EXPIRED || c.now > challenge.expiresAt) fail(410, 'OTP_EXPIRED', 'This code has expired. Request a new one.', 'otp');
     if (otp !== OTP_VALID) {
       challenge.attempts += 1;
@@ -202,8 +209,8 @@ const checkEmail: Handler = (c) => {
 const registerStart: Handler = (c) => {
   const b = c.req.body || {};
   const name = str(b.name), dob = str(b.dob), ssn = str(b.ssn).replace(/\D/g, ''), email = str(b.email).toLowerCase(), phone = str(b.phone).replace(/\D/g, ''), password = String(b.password ?? '');
-  if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) fail(400, 'INVALID_NAME', 'Enter your full legal name.', 'name');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob))) fail(400, 'INVALID_DOB', 'Enter your date of birth.', 'dob');
+  if (!/^\p{L}[\p{L} .'-]{1,59}$/u.test(name)) fail(400, 'INVALID_NAME', 'Enter your full legal name.', 'name');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob)) || new Date(dob + 'T00:00:00Z').toISOString().slice(0, 10) !== dob) fail(400, 'INVALID_DOB', 'Enter a real date of birth.', 'dob');
   const age = (c.now - Date.parse(dob)) / (365.25 * DAY);
   if (age < 18) fail(400, 'UNDERAGE', 'You must be 18 or older to open an account.', 'dob');
   if (age > 120) fail(400, 'INVALID_DOB', 'Enter a real date of birth.', 'dob');
@@ -231,7 +238,8 @@ const registerVerify: Handler = (c) => {
   const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'checking', name: 'Checking', number, routing: BOB_ROUTING, branch: 'Bug Syndicate, Online', balance: 0, status: 'active', openedAt: c.now };
   c.db.accounts.push(acct);
   let digits = '4111';
-  for (let i = 0; i < 12; i++) digits += String((c.db.seq * (i + 7)) % 10);
+  for (let i = 0; i < 11; i++) digits += String((c.db.seq * (i + 7)) % 10);
+  digits = luhnComplete(digits);
   const exp = new Date(c.now + 5 * 365 * DAY);
   c.db.cards.push({ id: newId(c.db, 'card'), userId: user.id, accountId: acct.id, kind: 'debit', network: 'Visa', number: digits, cvv: String(100 + (c.db.seq % 900)), holder: user.name.toUpperCase(), expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}`, status: 'active', limits: { daily: r(3000), atm: r(500), online: true, international: false, contactless: true } });
   notify(c.db, user.id, 'info', 'Welcome to Bug Syndicate', 'Your checking account is ready. Add money or a recipient to get started.', c.now);
@@ -249,15 +257,17 @@ const forgotStart: Handler = (c) => {
 
 const forgotVerify: Handler = (c) => {
   const p = useChallenge(c, str(c.req.body?.challengeId), 'reset', c.req.body?.code);
-  const ch = createChallenge(c, 'reset-token', p.userId, { userId: p.userId }, '', false);
+  const secret = token();
+  const ch = createChallenge(c, 'reset-token', p.userId, { userId: p.userId, secret }, '', false);
   ch.expiresAt = c.now + 10 * MIN;
-  return { resetToken: ch.id };
+  return { resetToken: secret };
 };
 
 const resetPassword: Handler = (c) => {
   const password = String(c.req.body?.password ?? '');
   checkPassword(password);
-  const ch = c.db.challenges.find((x) => x.id === str(c.req.body?.resetToken) && x.purpose === 'reset-token');
+  const given = str(c.req.body?.resetToken);
+  const ch = given.length >= 32 ? c.db.challenges.find((x) => x.purpose === 'reset-token' && x.payload?.secret === given) : undefined;
   if (!ch || ch.expiresAt < c.now) fail(410, 'CHALLENGE_GONE', 'This reset link has expired. Please start again.');
   const u = c.db.users.find((x) => x.id === (ch as Challenge).payload.userId) as User;
   if (u.password === password) fail(400, 'PASSWORD_REUSED', 'Choose a password you haven’t used before.', 'password');
@@ -273,6 +283,7 @@ const resendOtp: Handler = (c) => {
   const ch = c.db.challenges.find((x) => x.id === str(c.req.body?.challengeId));
   if (!ch) fail(410, 'CHALLENGE_GONE', 'This request has expired. Please start again.');
   const challenge = ch as Challenge;
+  if (challenge.userId && !['login', 'reset', 'register'].includes(challenge.purpose) && challenge.userId !== c.user?.id) fail(410, 'CHALLENGE_GONE', 'This request has expired. Please start again.');
   if (challenge.resends >= 3) fail(429, 'OTP_RESEND_LIMIT', 'You’ve asked for 3 new codes already. Please start again.');
   challenge.resends += 1; challenge.expiresAt = c.now + OTP_TTL; c.dirty = true;
   return { challenge: publicChallenge(challenge) };
@@ -288,7 +299,7 @@ const getMe: Handler = (c) => {
 const updateMe: Handler = (c) => {
   const u = need(c);
   const name = str(c.req.body?.name), address = str(c.req.body?.address);
-  if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) fail(400, 'INVALID_NAME', 'Enter your full name using letters only.', 'name');
+  if (!/^\p{L}[\p{L} .'-]{1,59}$/u.test(name)) fail(400, 'INVALID_NAME', 'Enter your full name using letters only.', 'name');
   if (address.length < 10 || address.length > 200) fail(400, 'INVALID_ADDRESS', 'Enter your full address (10 to 200 characters).', 'address');
   u.name = name; u.address = address; c.dirty = true;
   return { user: publicUser(u) };
@@ -296,7 +307,7 @@ const updateMe: Handler = (c) => {
 
 const contactStart: Handler = (c) => {
   const u = need(c);
-  const field = str(c.req.body?.field), value = str(c.req.body?.value);
+  const field = str(c.req.body?.field); let value = str(c.req.body?.value);
   if (field === 'email') {
     const email = value.toLowerCase();
     if (!EMAIL_RULE.test(email)) fail(400, 'INVALID_EMAIL', 'Enter a valid email address, like name@example.com.', 'value');
@@ -305,7 +316,8 @@ const contactStart: Handler = (c) => {
     return { challenge: publicChallenge(createChallenge(c, 'contact', u.id, { field, value: email }, maskEmail(email))) };
   }
   if (field === 'phone') {
-    if (!PHONE_RULE.test(value.replace(/\D/g, ''))) fail(400, 'INVALID_PHONE', 'Enter a 10-digit US mobile number, like (415) 555-0142.', 'value');
+    value = value.replace(/\D/g, '');
+    if (!PHONE_RULE.test(value)) fail(400, 'INVALID_PHONE', 'Enter a 10-digit US mobile number, like (415) 555-0142.', 'value');
     if (value === u.phone) fail(400, 'SAME_VALUE', 'This is already your mobile number.', 'value');
     return { challenge: publicChallenge(createChallenge(c, 'contact', u.id, { field, value }, maskPhone(value))) };
   }
@@ -458,7 +470,7 @@ const prepareTransfer: Handler = (c) => {
   const v = validateTransfer(c, c.req.body || {});
   const toLabel = v.to.kind === 'own' ? { name: v.to.account.name, detail: maskAccount(v.to.account.number), bank: 'Bug Syndicate' } : { name: v.to.recipient.name, detail: maskAccount(v.to.recipient.accountNumber), bank: v.to.recipient.bank };
   const review = { amount: v.amount, fee: 0, from: { id: v.from.id, name: v.from.name, number: maskAccount(v.from.number), balance: v.from.balance }, to: toLabel, remarks: v.remarks, mode: v.to.kind === 'own' ? 'Instant, between your accounts' : v.mode === 'ACH' ? 'Standard ACH, 1 to 3 business days' : 'Instant, arrives in seconds' };
-  const ch = createChallenge(c, 'transfer', v.u.id, { ...c.req.body, confirmDuplicate: true }, maskPhone(v.u.phone), v.to.kind !== 'own');
+  const ch = createChallenge(c, 'transfer', v.u.id, { ...c.req.body, confirmDuplicate: !!c.req.body?.confirmDuplicate }, maskPhone(v.u.phone), v.to.kind !== 'own');
   return { review, challenge: publicChallenge(ch), otpRequired: ch.requiresOtp };
 };
 
@@ -514,7 +526,7 @@ const addBen: Handler = (c) => {
   const u = need(c);
   const b = c.req.body || {};
   const name = str(b.name), nickname = str(b.nickname), acct = str(b.accountNumber).replace(/\s/g, ''), confirm = str(b.confirmAccountNumber).replace(/\s/g, ''), routing = str(b.routing).replace(/\D/g, '');
-  if (!/^[A-Za-z][A-Za-z .'&-]{1,59}$/.test(name)) fail(400, 'INVALID_NAME', 'Enter the account holder’s name using letters only.', 'name');
+  if (!/^\p{L}[\p{L} .'&-]{1,59}$/u.test(name)) fail(400, 'INVALID_NAME', 'Enter the account holder’s name using letters only.', 'name');
   if (!/^\d{8,18}$/.test(acct)) fail(400, 'INVALID_ACCOUNT', 'Enter a valid account number. It has 8 to 18 digits.', 'accountNumber');
   if (acct !== confirm) fail(400, 'ACCOUNT_MISMATCH', 'The account numbers don’t match.', 'confirmAccountNumber');
   if (!validRouting(routing)) fail(400, 'INVALID_ROUTING', 'Enter a valid 9-digit routing number, like 112000134.', 'routing');
@@ -543,7 +555,7 @@ const verifyBen: Handler = (c) => {
   const ben = c.db.recipients.find((x) => x.id === p.recipientId && x.userId === u.id);
   if (!ben) fail(404, 'RECIPIENT_NOT_FOUND', 'We couldn’t find that recipient.');
   ben!.verified = true;
-  notify(c.db, u.id, 'security', 'Recipient added', `${ben!.name} can now receive up to ${usd(u.perTxnLimit)} per transfer.`, c.now);
+  notify(c.db, u.id, 'security', 'Recipient verified', `${ben!.name} can now receive up to ${usd(u.perTxnLimit)} per transfer.`, c.now);
   return { recipient: ben };
 };
 
@@ -624,7 +636,8 @@ const reportCard: Handler = (c, { id }) => {
   card.status = 'blocked';
   const exp = new Date(c.now + 5 * 365 * DAY);
   let digits = card.number.slice(0, 6);
-  for (let i = 0; i < 10; i++) digits += String((c.db.seq + i * 7 + card.number.charCodeAt(i + 2)) % 10);
+  for (let i = 0; i < 9; i++) digits += String((c.db.seq + i * 7 + card.number.charCodeAt(i + 2)) % 10);
+  digits = luhnComplete(digits);
   const fresh: Card = { ...card, id: newId(c.db, 'card'), number: digits, cvv: String(100 + (c.db.seq % 900)), status: 'active', expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}` };
   card.replacedBy = fresh.id;
   c.db.cards.push(fresh); c.dirty = true;
@@ -671,6 +684,11 @@ const fetchBill: Handler = (c, { id }) => {
   if (!ub) fail(404, 'BILLER_NOT_FOUND', 'We couldn’t find that biller.');
   if (ub!.consumerNumber.endsWith('00')) fail(502, 'BILLER_UNAVAILABLE', 'The biller isn’t responding right now. Try again in a few minutes, or enter the amount yourself.');
   if (ub!.consumerNumber.endsWith('11')) return { bill: null, message: 'No bill is due right now.' };
+  const since = new Date(c.now); since.setDate(1); since.setHours(0, 0, 0, 0);
+  const paid = c.db.billPayments.find((p) => p.userBillerId === ub!.id && p.status === 'paid' && p.updatedAt >= since.getTime());
+  if (paid) return { bill: null, message: `You paid ${usd(paid.amount)} on ${new Date(paid.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. Nothing more is due this month.`, paidPaymentId: paid.id };
+  const sched = c.db.billPayments.find((p) => p.userBillerId === ub!.id && p.status === 'scheduled');
+  if (sched) return { bill: null, message: `A payment of ${usd(sched.amount)} is already scheduled for ${new Date(sched.scheduledFor + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.` };
   const bill = billFor(ub!.consumerNumber, c.now);
   return { bill: { ...bill, customerName: u.name } };
 };
@@ -702,7 +720,7 @@ const payBill: Handler = (c) => {
   if (v.scheduleFor) {
     const p: BillPayment = { id: newId(c.db, 'pay'), userId: v.u.id, userBillerId: v.ub.id, accountId: v.acct.id, amount: v.amount, status: 'scheduled', scheduledFor: v.scheduleFor, attempts: 0, createdAt: c.now, updatedAt: c.now };
     c.db.billPayments.push(p); c.dirty = true;
-    notify(c.db, v.u.id, 'bill', 'Payment scheduled', `${usd(v.amount)} to ${v.biller.name} will be paid on ${v.scheduleFor}.`, c.now);
+    notify(c.db, v.u.id, 'bill', 'Payment scheduled', `${usd(v.amount)} to ${v.biller.name} will be paid on ${new Date(v.scheduleFor + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`, c.now);
     return { payment: p, scheduled: true };
   }
   const ch = createChallenge(c, 'bill', v.u.id, { draft: { userBillerId: v.ub.id, accountId: v.acct.id, amount: v.amount } }, maskPhone(v.u.phone));
@@ -742,8 +760,11 @@ const confirmBill: Handler = (c) => {
     c.db.billPayments.push(p);
   } else {
     p = c.db.billPayments.find((x) => x.id === pl.paymentId && x.userId === u.id);
+    if (p && p.status !== 'failed') fail(409, 'NOT_RETRYABLE', 'This payment has already gone through. Check your bill history.');
+    if (p && p.attempts >= 3) fail(409, 'RETRY_LIMIT', 'This payment has failed 3 times. Start a new payment or contact support.');
   }
   if (!p) fail(404, 'PAYMENT_NOT_FOUND', 'We couldn’t find that payment.');
+  if (!c.db.userBillers.some((x) => x.id === p!.userBillerId)) fail(409, 'BILLER_REMOVED', 'You removed this biller, so this payment can’t be tried again. Add the biller again to pay.');
   return executePayment(c, p!);
 };
 
@@ -753,6 +774,7 @@ const retryBill: Handler = (c, { id }) => {
   if (!p) fail(404, 'PAYMENT_NOT_FOUND', 'We couldn’t find that payment.');
   if (p!.status !== 'failed') fail(409, 'NOT_RETRYABLE', 'Only failed payments can be tried again.');
   if (p!.attempts >= 3) fail(409, 'RETRY_LIMIT', 'This payment has failed 3 times. Start a new payment or contact support.');
+  if (!c.db.userBillers.some((x) => x.id === p!.userBillerId)) fail(409, 'BILLER_REMOVED', 'You removed this biller, so this payment can’t be tried again. Add the biller again to pay.');
   const ch = createChallenge(c, 'bill', u.id, { paymentId: p!.id }, maskPhone(u.phone));
   return { challenge: publicChallenge(ch) };
 };
@@ -794,10 +816,10 @@ const statementMonths: Handler = (c, { accountId }) => {
 
 const statement: Handler = (c, { accountId, month }) => {
   const a = ownAccount(c, accountId);
-  if (!/^\d{4}-\d{2}$/.test(month)) fail(400, 'INVALID_MONTH', 'Choose a month.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(400, 'INVALID_MONTH', 'Choose a month.');
   const [y, m] = month.split('-').map(Number);
   const from = new Date(y, m - 1, 1).getTime(), to = new Date(y, m, 1).getTime();
-  const effect = (t: Txn) => (t.status === 'success' || t.status === 'pending' ? (t.direction === 'credit' ? t.amount : -t.amount) : 0);
+  const effect = (t: Txn) => (t.status !== 'failed' ? (t.direction === 'credit' ? t.amount : -t.amount) : 0);
   const all = c.db.transactions.filter((t) => t.accountId === a.id);
   const after = all.filter((t) => t.createdAt >= to).reduce((s, t) => s + effect(t), 0);
   const rows = all.filter((t) => t.createdAt >= from && t.createdAt < to).sort((p, q) => p.createdAt - q.createdAt);
@@ -880,7 +902,7 @@ const dashboard: Handler = (c) => {
   const cards = c.db.cards.filter((x) => x.userId === u.id).map(publicCard);
   const total = accounts.reduce((s: number, a: any) => s + a.balance, 0);
   // Last 30 days: daily closing balance (walking back from today) and spending by category.
-  const mine = c.db.transactions.filter((t) => t.userId === u.id && (t.status === 'success' || t.status === 'pending'));
+  const mine = c.db.transactions.filter((t) => t.userId === u.id && t.status !== 'failed');
   const effect = (t: Txn) => (t.direction === 'credit' ? t.amount : -t.amount);
   const dayEnd = startOfToday(c.now) + DAY;
   const trend: { date: string; balance: number }[] = [];

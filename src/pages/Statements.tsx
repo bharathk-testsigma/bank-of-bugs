@@ -17,20 +17,21 @@ const plain = (p: number) => (p / 100).toLocaleString('en-US', { minimumFraction
 function toPdf(s: Statement) {
   const pad = (v: string, n: number) => (v.length > n ? v.slice(0, n - 1) + '.' : v).padEnd(n);
   const lines = [
-    '**BANK OF BUGS - ACCOUNT STATEMENT', 'Simulated bank for testing. Not a real statement.', '',
+    'BUG SYNDICATE - ACCOUNT STATEMENT', 'Simulated bank for testing. Not a real statement.', '',
     `Account holder : ${s.holder}`, `Address        : ${s.address || '-'}`, `Account        : ${s.account.name} ${s.account.number}`,
     `Routing number : ${s.account.routing}`, `Branch         : ${s.account.branch}`, `Period         : ${monthLabel(s.month)}`, '',
     `Opening balance: USD ${plain(s.opening)}`, `Money in       : USD ${plain(s.totalIn)}`, `Money out      : USD ${plain(s.totalOut)}`, `Closing balance: USD ${plain(s.closing)}`, '',
     '**' + pad('Date', 12) + pad('Description', 32) + pad('Reference', 13) + pad('Status', 10) + 'Amount (USD)'.padStart(15),
     '-'.repeat(84),
-    ...(s.rows.length ? s.rows.map((t) => pad(new Date(t.createdAt).toLocaleDateString('en-US'), 12) + pad(t.counterparty, 32) + pad(t.id, 13) + pad(t.status, 10) + ((t.direction === 'credit' ? '+' : '-') + plain(t.amount)).padStart(15)) : ['No transactions in this period.']),
+    ...(s.rows.length ? s.rows.map((t) => pad(new Date(t.createdAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }), 12) + pad(t.counterparty, 32) + pad(t.id, 13) + pad(t.status, 10) + ((t.direction === 'credit' ? '+' : '-') + plain(t.amount)).padStart(15)) : ['No transactions in this period.']),
     '-'.repeat(84), '', `Generated ${new Date(s.generatedAt).toLocaleString('en-US')}`,
   ];
   return textPdf(lines, { title: `Statement ${s.month} ${maskAccount(s.account.number)}` });
 }
 function toCsv(s: Statement) {
+  const localTs = (ms: number) => { const d = new Date(ms); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-  return ['Date,Description,Reference,Category,Status,Direction,Amount (USD)', ...s.rows.map((t) => [new Date(t.createdAt).toISOString(), esc(t.counterparty), t.id, esc(t.category), t.status, t.direction, (t.amount / 100).toFixed(2)].join(',')),
+  return ['Date (local),Description,Reference,Category,Status,Direction,Amount (USD)', ...s.rows.map((t) => [localTs(t.createdAt), esc(t.counterparty), t.id, esc(t.category), t.status, t.direction, (t.amount / 100).toFixed(2)].join(',')),
     '', `Opening balance,,,,,,${(s.opening / 100).toFixed(2)}`, `Closing balance,,,,,,${(s.closing / 100).toFixed(2)}`].join('\n');
 }
 
@@ -51,7 +52,7 @@ export function StatementsPage() {
     try {
       await new Promise((r) => setTimeout(r, 900)); // statements take a moment to generate
       const s = await get(m.month);
-      const name = `bank-of-bugs-statement-${m.month}.${fmt}`;
+      const name = `bug-syndicate-statement-${m.month}.${fmt}`;
       if (fmt === 'pdf') downloadFile(name, toPdf(s)); else downloadFile(name, toCsv(s));
       toast({ tone: 'success', title: 'Statement downloaded', message: `${monthLabel(m.month)} as ${fmt.toUpperCase()}.` });
     } catch (e: any) { toast({ tone: 'error', title: 'Download failed', message: e.message }); }
@@ -89,7 +90,7 @@ export function StatementsPage() {
           empty={<EmptyState icon={FileText} title="No statements yet" message="Your first statement will be ready at the end of the month." testId="statements-empty" />} />
       </div>
       <Modal open={!!view} wide title={view ? `${monthLabel(view.month)} statement` : ''} onClose={() => setView(null)} testId="statement-modal"
-        footer={view && <Button icon={Download} onClick={() => downloadFile(`bank-of-bugs-statement-${view.month}.pdf`, toPdf(view))} testId="statement-modal-pdf">Download PDF</Button>}>
+        footer={view && <Button icon={Download} onClick={() => downloadFile(`bug-syndicate-statement-${view.month}.pdf`, toPdf(view))} testId="statement-modal-pdf">Download PDF</Button>}>
         {view && (
           <div className="stack" style={{ color: 'var(--text)' }}>
             <div className="stat-row">

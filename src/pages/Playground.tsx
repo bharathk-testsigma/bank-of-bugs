@@ -36,7 +36,7 @@ export function PlaygroundPage() {
     catch (e) { toast({ tone: 'error', title: 'Didn’t work', message: splitError(e).message }); }
     finally { setBusy(null); }
   }
-  const setConfig = (patch: Partial<PlaygroundConfig>) => run('cfg', async () => { const r = await api<{ config: PlaygroundConfig }>('PUT', '/playground/config', patch); if (data) setData({ ...data, config: r.config }); }, 'Setting saved');
+  const setConfig = (patch: Partial<PlaygroundConfig>) => run('cfg', async () => { const r = await api<{ config: PlaygroundConfig }>('PUT', '/playground/config', patch); if (data) setData({ ...data, config: r.config }); }, 'Saved');
   const loginAs = (userId: string) => run('login-' + userId, async () => {
     const r = await api<{ token: string; user: PublicUser }>('POST', '/playground/login-as', { userId });
     setToken(r.token); signIn(r.token, r.user); navigate('/');

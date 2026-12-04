@@ -43,7 +43,8 @@ export function TransferPage() {
   }, [accounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const from = accounts.find((a) => a.id === form.fromAccountId);
   const ben = recipients.find((b) => b.id === form.recipientId);
-  const amountCents = parseAmount(form.amount || '0');
+  const rawCents = parseAmount(form.amount || '0');
+  const amountCents = isNaN(rawCents) || rawCents > 100_000_000_00 ? NaN : rawCents;
   const ownTargets = useMemo(() => accounts.filter((a) => a.id !== form.fromAccountId), [accounts, form.fromAccountId]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setForm({ ...form, [k]: e.target.value }); setErrors((x) => ({ ...x, [k]: '' })); };
 
@@ -131,7 +132,7 @@ export function TransferPage() {
               {t.remarks && <><dt>Note</dt><dd>{t.remarks}</dd></>}
             </dl>
             <div className="row" style={{ justifyContent: 'center' }}>
-              {tone !== 'failed' && <Button variant="secondary" icon={Download} testId="transfer-download-receipt" onClick={() => downloadFile(`receipt-${t.id}.txt`, `BANK OF BUGS - TRANSFER RECEIPT\n(Simulated bank. Not a real transaction.)\n\nReference: ${t.id}\nDate: ${fmtDateTime(t.createdAt)}\nTo: ${t.counterparty}\nAmount: $${(t.amount / 100).toFixed(2)}\nStatus: ${t.status}\nMethod: ${t.method}\n`, 'text/plain')}>Download receipt</Button>}
+              {tone !== 'failed' && <Button variant="secondary" icon={Download} testId="transfer-download-receipt" onClick={() => downloadFile(`receipt-${t.id}.txt`, `BUG SYNDICATE - TRANSFER RECEIPT\n(Simulated bank. Not a real transaction.)\n\nReference: ${t.id}\nDate: ${fmtDateTime(t.createdAt)}\nTo: ${t.counterparty}\nAmount: $${(t.amount / 100).toFixed(2)}\nStatus: ${t.status}\nMethod: ${t.method}\n`, 'text/plain')}>Download receipt</Button>}
               {tone === 'failed' ? <Button onClick={() => reset(true)} testId="transfer-try-again">Try again</Button> : <Button variant="secondary" onClick={() => reset()} testId="transfer-send-another">Send another</Button>}
               <Button variant={tone === 'failed' ? 'secondary' : 'primary'} onClick={() => navigate('/')} testId="transfer-done">Go to dashboard</Button>
             </div>
@@ -201,7 +202,7 @@ export function TransferPage() {
                 <Select label="Recipient" placeholder="Choose a recipient" value={form.recipientId} onChange={set('recipientId')} error={errors.recipientId} testId="transfer-recipient" required
                   options={recipients.map((b) => ({ value: b.id, label: `${b.name}${b.nickname ? ` (${b.nickname})` : ''}, ${b.bank} ${maskAccount(b.accountNumber)}${b.verified ? '' : ', unverified'}` }))} />
                 {ben && !ben.verified && <Alert tone="warning" testId="transfer-unverified-warning">{ben.name} isn&rsquo;t verified yet, so you can send up to $1,000.00. <Link to="/recipients">Verify them</Link> to send more.</Alert>}
-                <Link to="/recipients?add=1" data-testid="transfer-add-recipient">+ Add a new recipient</Link>
+                <Link to="/recipients?add=1" data-testid="transfer-add-recipient">Add a recipient</Link>
               </div>
             )
           ) : (
@@ -211,7 +212,7 @@ export function TransferPage() {
 
           <div className="form-grid">
             <TextInput label="Amount ($)" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={set('amount')} error={errors.amount} testId="transfer-amount" required
-              hint={toType === 'recipient' ? 'Up to $5,000.00 per transfer and $10,000.00 a day.' : 'Moves instantly between your accounts.'} />
+              hint={toType === 'recipient' ? `Up to ${usd(user?.perTxnLimit ?? 500000)} per transfer and ${usd(user?.dailyLimit ?? 1000000)} a day.` : 'Moves instantly between your accounts.'} />
             <TextInput label="Note (optional)" value={form.remarks} onChange={set('remarks')} error={errors.remarks} maxLength={60} testId="transfer-note" hint={`${form.remarks.length}/50 characters`} />
           </div>
 
@@ -250,7 +251,7 @@ export function TransferPage() {
           <div><dt>Fee</dt><dd className="bob-num">$0.00</dd></div>
           <div><dt>Balance after</dt><dd className={'bob-num' + (from && !isNaN(amountCents) && amountCents > from.balance ? ' text-error' : '')} data-testid="summary-balance-after">{from ? usd(from.balance - (isNaN(amountCents) ? 0 : amountCents)) : '\u2014'}</dd></div>
         </dl>
-        <p className="small text-2">{toType === 'recipient' ? 'Limits: $5,000.00 per transfer and $10,000.00 a day.' : 'Moves instantly between your own accounts.'}</p>
+        <p className="small text-2">{toType === 'recipient' ? `Limits: ${usd(user?.perTxnLimit ?? 500000)} per transfer and ${usd(user?.dailyLimit ?? 1000000)} a day.` : 'Moves instantly between your own accounts.'}</p>
       </aside>
       </div>
       <Modal open={!!dup} title="Send this again?" onClose={() => setDup(null)} testId="duplicate-modal"

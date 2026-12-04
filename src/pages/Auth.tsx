@@ -233,7 +233,7 @@ export function RegisterPage() {
           </>}
           {step === 1 && <>
             <TextInput label="Email address" type="email" autoComplete="email" value={f.email} onChange={set('email')} error={errors.email} testId="register-email" required />
-            <TextInput label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" value={f.phone} onChange={set('phone')} error={errors.phone} hint="We&rsquo;ll send a code to this number." maxLength={10} testId="register-phone" required />
+            <TextInput label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" value={f.phone} onChange={set('phone')} error={errors.phone} hint="We&rsquo;ll send a code to this number." maxLength={14} testId="register-phone" required />
           </>}
           {step === 2 && <>
             <PasswordInput label="Create a password" value={f.password} onChange={set('password')} error={errors.password} showStrength testId="register-password" required />

@@ -25,7 +25,7 @@ export function LogoMark({ size = 32, variant = 'navy', title = 'Bug Syndicate' 
 export function Wordmark({ variant = 'navy', size = 18 }: { variant?: 'navy' | 'light'; size?: number }) {
   return (
     <span style={{ fontWeight: 700, fontSize: size, whiteSpace: 'nowrap', color: variant === 'navy' ? '#FFFFFF' : 'var(--text)' }}>
-      <span style={{ color: variant === 'navy' ? '#D9AE3A' : '#8A6508' }}>Bug</span> Syndicate
+      <span style={{ color: variant === 'navy' ? '#D9AE3A' : 'var(--wordmark-gold, #8A6508)' }}>Bug</span> Syndicate
     </span>
   );
 }

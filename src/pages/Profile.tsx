@@ -102,11 +102,12 @@ export function SettingsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [signOutAll, setSignOutAll] = useState(false);
+  const [themeDraft, setThemeDraft] = useState<string | null>(null);
   if (!user) return null;
 
   async function pref(patch: Partial<PublicUser['prefs']>, label: string) {
     setBusy(label);
-    try { const r = await api<{ user: PublicUser }>('PATCH', '/me/prefs', patch); setUser(r.user); toast({ tone: 'success', title: 'Preference saved' }); }
+    try { const r = await api<{ user: PublicUser }>('PATCH', '/me/prefs', patch); setUser(r.user); toast({ tone: 'success', title: 'Saved' }); }
     catch (e) { toast({ tone: 'error', title: 'Couldn’t save', message: splitError(e).message }); }
     finally { setBusy(null); }
   }
@@ -152,7 +153,7 @@ export function SettingsPage() {
             <Switch label="Offers and news" description="Occasional product updates." checked={user.prefs.marketing} disabled={busy === 'mkt'} onChange={(v) => pref({ marketing: v }, 'mkt')} testId="settings-marketing" />
           </Card>
           <Card title="Appearance" testId="settings-appearance">
-            <RadioGroup label="Theme" name="theme" inline value={user.prefs.theme} onChange={(v) => pref({ theme: v }, 'theme')} testId="settings-theme"
+            <RadioGroup label="Theme" name="theme" inline value={themeDraft ?? user.prefs.theme} onChange={(v) => { setThemeDraft(v); pref({ theme: v as any }, 'theme').finally(() => setThemeDraft(null)); }} testId="settings-theme"
               options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'Match my device' }]} />
           </Card>
         </div>

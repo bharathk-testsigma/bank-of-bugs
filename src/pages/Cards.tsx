@@ -108,7 +108,7 @@ export function CardsPage() {
       </div>
 
       <div className="grid-12">
-        <Card className="span-5" title={`${card.network} ${card.kind} card`} subtitle={`Ending ${card.last4}, expires ${card.expiry}`} action={<StatusBadge status={card.status} testId="card-status" />} testId="card-actions">
+        <Card className="span-5" title={`${card.network} ${card.kind} card`} subtitle={`\u2022\u2022\u2022\u2022 ${card.last4}, expires ${card.expiry}`} action={<StatusBadge status={card.status} testId="card-status" />} testId="card-actions">
           <div className="stack">
             {card.status === 'expired' && <Alert tone="info" title="This card has expired" testId="card-expired-alert">It can&rsquo;t be used or changed. Use your other card instead.</Alert>}
             {card.status === 'blocked' && <Alert tone="error" title="This card is blocked" testId="card-blocked-alert">It was reported {card.replacedBy ? 'and replaced' : ''}. Use your replacement card.</Alert>}

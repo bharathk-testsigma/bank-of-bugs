@@ -40,6 +40,10 @@ async function loginAs(email: string) {
   r = await call('POST', '/auth/login/verify', { challengeId: ch, code: '000000' });
   check('expired otp', r.error?.code === 'OTP_EXPIRED', r);
   r = await call('POST', '/auth/login/verify', { challengeId: ch, code: '123456' });
+  check('expired code stays expired until resend', r.error?.code === 'OTP_EXPIRED', r);
+  r = await call('POST', '/otp/resend', { challengeId: ch });
+  check('resend', !!r.data?.challenge, r);
+  r = await call('POST', '/auth/login/verify', { challengeId: ch, code: '123456' });
   check('right otp', !!r.data?.token, r);
   token = r.data.token;
   // --- dashboard & accounts

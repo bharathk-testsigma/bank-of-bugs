@@ -280,7 +280,7 @@ def t_mobile(page):
     page.screenshot(path=SHOTS + 'mobile-dashboard.png', full_page=True)
     tid(page, 'mnav-more').click()
     expect(tid(page, 'mobile-menu')).to_be_visible()
-    tid(page, 'nav-statements').last.click()
+    tid(page, 'drawer-nav-statements').click()
     expect(page.get_by_role('heading', name='Statements', exact=True)).to_be_visible()
     page.set_viewport_size({'width': 1366, 'height': 900})
 

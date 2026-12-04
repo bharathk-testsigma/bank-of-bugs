@@ -43,8 +43,9 @@ export function TransactionsPage() {
     try {
       const r = await api<{ items: Txn[] }>('GET', '/transactions/export', undefined, query);
       const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-      const lines = ['Reference,Date,Description,Category,Method,Direction,Amount (USD),Status,Note', ...r.items.map((t) => [t.id, new Date(t.createdAt).toISOString(), esc(t.counterparty), esc(t.category), t.method, t.direction, (t.amount / 100).toFixed(2), t.status, esc(t.remarks || '')].join(','))];
-      downloadFile(`bank-of-bugs-transactions-${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n'));
+      const localTs = (ms: number) => { const d = new Date(ms); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+      const lines = ['Reference,Date (local),Description,Category,Method,Direction,Amount (USD),Status,Note', ...r.items.map((t) => [t.id, localTs(t.createdAt), esc(t.counterparty), esc(t.category), t.method, t.direction, (t.amount / 100).toFixed(2), t.status, esc(t.remarks || '')].join(','))];
+      downloadFile(`bug-syndicate-transactions-${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n'));
       toast({ tone: 'success', title: 'Export ready', message: `${r.items.length.toLocaleString('en-US')} transactions downloaded as CSV.` });
     } catch (e: any) { toast({ tone: 'error', title: 'Export failed', message: e.message }); }
     finally { setExporting(false); }
@@ -82,7 +83,7 @@ export function TransactionsPage() {
         <Table caption="Transactions" columns={cols} rows={data?.items || []} rowKey={(t) => t.id} loading={loading} loadingRows={Number(get('pageSize', '10'))} testId="txn-table"
           sort={sort} onSort={(key, dir) => update({ sort: key, dir, page: '' })}
           onRowClick={(t) => setOpenId(t.id)} rowLabel={(t) => `${t.counterparty}, ${usd(t.amount)}, ${t.status}. Open details`}
-          empty={filtered
+          empty={error ? <span /> : filtered
             ? <EmptyState icon={SearchX} title={get('q') ? `No transactions match “${get('q')}”` : 'No transactions match these filters'} message="Check the spelling or clear the filters." actions={<Button variant="secondary" onClick={() => { setQ(''); setParams(new URLSearchParams(), { replace: true }); }} testId="txn-empty-clear">Clear filters</Button>} testId="txn-no-results" />
             : <EmptyState title="No transactions yet" message="Money you send and receive will show up here." testId="txn-empty" />} />
         {data && data.total > 0 && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onChange={(p) => { update({ page: String(p) }); window.scrollTo(0, 0); }} testId="txn-pager" />}

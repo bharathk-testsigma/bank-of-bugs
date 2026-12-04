@@ -10,9 +10,12 @@ export function usd(cents: number): string {
 
 /** "$1,245.5" -> 124550. Returns NaN when the text isn't a valid amount with up to 2 decimals. */
 export function parseAmount(text: string | number): number {
-  if (typeof text === 'number') return Number.isFinite(text) ? Math.round(text * 100) : NaN;
-  const clean = String(text).replace(/[$,\s]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return NaN;
+  if (typeof text === 'number') return Number.isFinite(text) && text >= 0 && Math.abs(text * 100 - Math.round(text * 100)) < 1e-6 && text < 1e10 ? Math.round(text * 100) : NaN;
+  if (typeof text !== 'string') return NaN;
+  const clean = text.trim().replace(/^\$/, '');
+  // plain digits, or thousands grouped correctly with commas; up to 2 decimals
+  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(clean) || clean.replace(/,/g, '').split('.')[0].length > 10) return NaN;
+  return Math.round(parseFloat(clean.replace(/,/g, '')) * 100);
   return Math.round(parseFloat(clean) * 100);
 }
 
@@ -39,7 +42,7 @@ export function maskEmail(email: string): string {
 
 /** ABA routing number checksum: 3(d1+d4+d7) + 7(d2+d5+d8) + (d3+d6+d9) is a multiple of 10. */
 export function validRouting(r: string): boolean {
-  if (!/^\d{9}$/.test(r)) return false;
+  if (!/^\d{9}$/.test(r) || /^0+$/.test(r)) return false;
   const d = r.split('').map(Number);
   return (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 === 0;
 }

@@ -54,7 +54,7 @@ export function NotificationsPage() {
 }
 
 export function SupportPage() {
-  useDocumentTitle('Help & support');
+  useDocumentTitle('Help');
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error, loading, reload } = useLoad(() => api<{ tickets: Ticket[] }>('GET', '/tickets'));
@@ -89,7 +89,7 @@ export function SupportPage() {
 
   return (
     <>
-      <PageHeader title="Help & support" subtitle="Ask us anything. We reply within 1 working day." actions={!creating && <Button icon={MessageSquarePlus} onClick={() => setCreating(true)} testId="ticket-new">New request</Button>} />
+      <PageHeader title="Help" subtitle="Ask us anything. We reply within 1 working day." actions={!creating && <Button icon={MessageSquarePlus} onClick={() => setCreating(true)} testId="ticket-new">New request</Button>} />
       <div className="stack-lg">
         {creating && (
           <Card title="New support request" testId="ticket-form-card">
@@ -139,11 +139,11 @@ export function TicketPage() {
     catch (e2) { toast({ tone: 'error', title: 'Couldn’t close', message: splitError(e2).message }); }
   }
 
-  if (error) return <><PageHeader title="Support request" crumbs={[{ label: 'Help & support', to: '/support' }, { label: id }]} /><LoadError message={error.message} onRetry={reload} testId="ticket-error" /></>;
+  if (error) return <><PageHeader title="Support request" crumbs={[{ label: 'Help', to: '/support' }, { label: id }]} /><LoadError message={error.message} onRetry={reload} testId="ticket-error" /></>;
   if (loading || !t) return <Skeleton variant="rect" height="300px" />;
   return (
     <>
-      <PageHeader title={t.subject} subtitle={<>{t.category}, opened {fmtDateTime(t.createdAt)}. Reference {t.id}</>} crumbs={[{ label: 'Help & support', to: '/support' }, { label: t.id }]}
+      <PageHeader title={t.subject} subtitle={<>{t.category}, opened {fmtDateTime(t.createdAt)}. Reference {t.id}</>} crumbs={[{ label: 'Help', to: '/support' }, { label: t.id }]}
         actions={<><StatusBadge status={t.status} testId="ticket-status" />{t.status !== 'resolved' && <Button variant="secondary" onClick={resolve} testId="ticket-resolve">Mark as resolved</Button>}</>} />
       <Card testId="ticket-thread">
         <div className="stack" role="log" aria-label="Conversation">

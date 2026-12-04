@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build -c vite.sw.config.ts",
     "preview": "vite preview",
-    "test:backend": "tsx scripts/backend-test.ts"
+    "test:backend": "tsx scripts/backend-test.ts",
+    "test:redteam": "tsx scripts/redteam-regressions.ts"
   },
   "dependencies": {
     "lucide-react": "0.460.0",

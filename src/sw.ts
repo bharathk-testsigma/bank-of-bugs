@@ -29,6 +29,6 @@ self.addEventListener('fetch', (event) => {
       token: auth && auth.startsWith('Bearer ') ? auth.slice(7) : null,
     });
     if (res.networkError) return Response.error();
-    return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Served-By': 'bank-of-bugs-simulator' } });
+    return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Served-By': 'bug-syndicate-simulator' } });
   })());
 });

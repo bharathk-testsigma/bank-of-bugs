@@ -49,12 +49,12 @@ export function DashboardPage() {
 
       <section className="home-head" aria-labelledby="total-label" data-testid="dashboard-hero">
         <div>
-          <h1 id="total-label" className="home-head__label">{n ? `Total in ${n} account${n === 1 ? '' : 's'}` : 'Total balance'}</h1>
-          {loading && !data ? <Skeleton variant="rect" height="72px" />
-            : <Figure cents={data?.total || 0} size="xl" testId="dashboard-total" />}
-          <p className="home-head__flows" data-testid="dashboard-flows">
-            Last 30 days <span className="credit bob-num">+{usd(data?.moneyIn || 0)} in</span> <span className="bob-num">{'−'}{usd(data?.moneyOut || 0)} out</span>
-          </p>
+          <h1 id="total-label" className="home-head__label">Total balance</h1>
+          {!data ? (loading ? <Skeleton variant="rect" height="72px" /> : <p className="home-head__na" data-testid="dashboard-total-unavailable">Balance unavailable</p>)
+            : <Figure cents={data.total} size="xl" testId="dashboard-total" />}
+          {data && <p className="home-head__flows" data-testid="dashboard-flows">
+            Last 30 days, {n} account{n === 1 ? '' : 's'} <span className="credit bob-num">+{usd(data.moneyIn)} in</span> <span className="bob-num">{'−'}{usd(data.moneyOut)} out</span>
+          </p>}
         </div>
         <nav className="home-actions" aria-label="Quick actions">
           <Link to="/transfer" className="act act--primary" data-testid="quick-send">Send money</Link>
@@ -64,6 +64,7 @@ export function DashboardPage() {
         </nav>
       </section>
 
+      {(data || loading) && <>
       {data && data.trend.length > 1 && <BalanceLine points={data.trend} />}
 
       <section className="sheet" aria-labelledby="accounts-h">
@@ -133,7 +134,7 @@ export function DashboardPage() {
             <ul className="plain">
               {(data?.cards || []).map((c) => (
                 <li key={c.id}>
-                  <div><strong>{c.network} {c.kind}</strong><div className="small text-2 bob-num">Ending {c.last4}, expires {c.expiry}</div></div>
+                  <div><strong>{c.network} {c.kind}</strong><div className="small text-2 bob-num">{'\u2022\u2022\u2022\u2022'} {c.last4}, expires {c.expiry}</div></div>
                   <StatusBadge status={c.status} testId={`dashboard-card-${c.last4}-status`} />
                 </li>
               ))}
@@ -141,6 +142,7 @@ export function DashboardPage() {
           </section>
         </aside>
       </div>
+      </>}
       <p className="fineprint">Bug Syndicate is a simulated bank for testing. No real money moves. Need a clean slate? <Link to="/playground" data-testid="dashboard-playground-link">Reset everything in the playground</Link>.</p>
     </div>
   );

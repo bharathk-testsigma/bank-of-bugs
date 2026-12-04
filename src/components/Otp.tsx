@@ -43,6 +43,8 @@ export function OtpPanel({ challenge: initial, onVerify, onAbort, onCancel, conf
       if (err.code === 'OTP_INVALID' || err.code === 'OTP_EXPIRED' || err.code === 'OTP_FORMAT') {
         setError(err.message); setCode('');
         if (err.data?.attemptsLeft !== undefined) setChallenge((c) => ({ ...c, attemptsLeft: err.data.attemptsLeft }));
+      } else if (err.code === 'NETWORK' || err.code === 'SERVER_ERROR' || err.status === 0 || err.status >= 500 || err.code === 'UNKNOWN') {
+        setError(err.message);
       } else {
         throw err;
       }

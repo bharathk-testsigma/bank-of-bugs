@@ -44,7 +44,7 @@ export function downloadFile(name: string, content: string | Blob, type = 'text/
 
 function receiptText(t: Txn, account?: { name: string; number: string } | null) {
   return [
-    'BANK OF BUGS - TRANSACTION RECEIPT', '(Simulated bank for testing. Not a real transaction.)', '',
+    'BUG SYNDICATE - TRANSACTION RECEIPT', '(Simulated bank for testing. Not a real transaction.)', '',
     `Reference: ${t.id}`, `Date: ${fmtDateTime(t.createdAt)}`, `Type: ${t.direction === 'credit' ? 'Money in' : 'Money out'}`,
     `${t.direction === 'credit' ? 'From' : 'To'}: ${t.counterparty}`, `Amount: $${(t.amount / 100).toFixed(2)}`, `Status: ${t.status}`,
     `Method: ${t.method}`, `Category: ${t.category}`, account ? `Account: ${account.name} ${account.number}` : '', t.remarks ? `Note: ${t.remarks}` : '',
@@ -86,7 +86,7 @@ export function TxnDrawer({ id, onClose }: { id: string | null; onClose: () => v
             <p className="text-2">{t.direction === 'credit' ? 'From' : 'To'} <strong style={{ color: 'var(--text)' }}>{t.counterparty}</strong></p>
           </div>
           {t.status === 'failed' && <Alert tone="error" title="This transaction failed">{t.failureReason || 'No money left your account.'}</Alert>}
-          {t.status === 'pending' && <Alert tone="warning" title="Processing">The money has left your account and is on its way. Most transfers complete within a minute.</Alert>}
+          {t.status === 'pending' && <Alert tone="warning" title="Processing">{t.settleAt ? 'The money has left your account and is on its way. Most transfers complete within a minute.' : 'The money has left your account. The bank is still processing this payment; we’ll notify you when it completes.'}</Alert>}
           {t.status === 'reversed' && <Alert tone="info" title="Reversed">The money was returned to your account.</Alert>}
           <dl className="kv">
             <dt>Reference</dt><dd className="row" style={{ gap: 6 }}><span className="bob-num" data-testid="txn-detail-ref">{t.id}</span>

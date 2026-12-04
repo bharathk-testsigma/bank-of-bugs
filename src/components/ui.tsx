@@ -125,7 +125,7 @@ export function PasswordInput({ showStrength, testId, ...rest }: InputProps & { 
         <div className="bob-strength-wrap">
           <div className="bob-strength" data-level={level} aria-hidden="true"><i /><i /><i /><i /></div>
           <div className="bob-field__hint" aria-live="polite" data-testid={testId ? testId + '-strength' : undefined}>
-            {level ? `Password strength: ${['', 'Weak', 'Fair', 'Good', 'Strong'][level]}` : 'Use 8 or more characters with a capital letter, a number and a symbol.'}
+            {level ? `Password strength: ${['', 'Weak', 'Fair', 'Good', 'Strong'][level]}` : 'Use 8 or more characters with an uppercase letter, a lowercase letter, a number and a symbol.'}
           </div>
         </div>
       )}
@@ -242,7 +242,8 @@ export function OtpInput({ length = 6, value, onChange, onComplete, error, disab
           className="bob-otp__box"
           inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          maxLength={i === 0 ? length : 1}
+          maxLength={i === 0 ? length * 3 : 1}
+          onPaste={(e) => { const d = e.clipboardData.getData('text').replace(/\D/g, ''); if (d) { e.preventDefault(); set(d); refs.current[Math.min(d.length, length - 1)]?.focus(); } }}
           aria-label={`Digit ${i + 1} of ${length}`}
           aria-invalid={error || undefined}
           disabled={disabled}
@@ -253,10 +254,10 @@ export function OtpInput({ length = 6, value, onChange, onComplete, error, disab
             const d = e.target.value.replace(/\D/g, '');
             if (!d) { set(value.slice(0, i) + value.slice(i + 1)); return; }
             if (d.length > 1) { set((value.slice(0, i) + d).slice(0, length)); refs.current[Math.min(i + d.length, length - 1)]?.focus(); return; }
-            const arr = value.padEnd(length, ' ').split('');
-            arr[i] = d;
-            set(arr.join('').replace(/\s+$/, '').replace(/\s/g, ''));
-            if (i < length - 1) refs.current[i + 1]?.focus();
+            const at = Math.min(i, value.length); // codes fill left to right, so a digit typed in a later empty box lands in the next free one
+            const next = (value.slice(0, at) + d + value.slice(at + 1)).slice(0, length);
+            set(next);
+            refs.current[Math.min(at + 1, length - 1)]?.focus();
           }}
           onKeyDown={(e) => {
             if (e.key === 'Backspace' && !value[i] && i > 0) { refs.current[i - 1]?.focus(); set(value.slice(0, i - 1)); e.preventDefault(); }

@@ -29,13 +29,13 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <ul className="nav-list">
         {NAV.map((n) => (
-          <li key={n.to}><NavLink to={n.to} end={n.to === '/'} className="nav-item" data-testid={`nav-${n.id}`} onClick={onNavigate}><n.icon {...I} />{n.label}</NavLink></li>
+          <li key={n.to}><NavLink to={n.to} end={n.to === '/'} className="nav-item" data-testid={`drawer-nav-${n.id}`} onClick={onNavigate}><n.icon {...I} />{n.label}</NavLink></li>
         ))}
       </ul>
       <div className="nav-sep" role="separator" />
       <ul className="nav-list">
         {NAV2.map((n) => (
-          <li key={n.to}><NavLink to={n.to} className="nav-item" data-testid={`nav-${n.id}`} onClick={onNavigate}><n.icon {...I} />{n.label}</NavLink></li>
+          <li key={n.to}><NavLink to={n.to} className="nav-item" data-testid={`drawer-nav-${n.id}`} onClick={onNavigate}><n.icon {...I} />{n.label}</NavLink></li>
         ))}
       </ul>
     </>
@@ -59,16 +59,16 @@ function UserMenu() {
   const initials = user.name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div className="user-menu" ref={ref}>
-      <button type="button" className="user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="user-menu">
+      <button type="button" className="user-btn" aria-expanded={open} aria-controls="user-menu-list" onClick={() => setOpen((o) => !o)} data-testid="user-menu">
         <span className="avatar" aria-hidden="true">{initials}</span>
         <span className="user-name">{user.name.split(' ')[0]}</span>
       </button>
       {open && (
-        <div className="menu" role="menu" data-testid="user-menu-list">
+        <div className="menu" id="user-menu-list" data-testid="user-menu-list">
           <div className="menu__head"><strong>{user.name}</strong><div className="small text-2">{user.email}</div></div>
-          <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} data-testid="menu-profile"><User {...I} size={18} />Profile</Link>
-          <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} data-testid="menu-settings"><Settings {...I} size={18} />Settings</Link>
-          <button role="menuitem" type="button" onClick={async () => { setOpen(false); await signOut('You’ve signed out.'); navigate('/login'); }} data-testid="menu-logout"><LogOut {...I} size={18} />Sign out</button>
+          <Link to="/profile" onClick={() => setOpen(false)} data-testid="menu-profile"><User {...I} size={18} />Profile</Link>
+          <Link to="/settings" onClick={() => setOpen(false)} data-testid="menu-settings"><Settings {...I} size={18} />Settings</Link>
+          <button type="button" onClick={async () => { setOpen(false); await signOut('You’ve signed out.'); navigate('/login'); }} data-testid="menu-logout"><LogOut {...I} size={18} />Sign out</button>
         </div>
       )}
     </div>
@@ -79,7 +79,8 @@ export function AppShell() {
   const { user, ready, unread } = useAuth();
   const loc = useLocation();
   const [more, setMore] = useState(false);
-  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  const first = useRef(true);
+  useEffect(() => { window.scrollTo(0, 0); if (first.current) { first.current = false; return; } const h = document.querySelector<HTMLElement>('#main h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } else document.getElementById('main')?.focus({ preventScroll: true }); }, [loc.pathname]);
   if (!ready) return <div className="content" role="status" aria-label="Loading" />;
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return (
@@ -92,7 +93,7 @@ export function AppShell() {
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="bar__link" data-testid={`nav-${n.id}`}>{n.label}</NavLink>)}
           </nav>
           <div className="grow" />
-          <NavLink to="/support" className="bar__link bar__link--quiet" data-testid="nav-support">Help</NavLink>
+          <NavLink to="/support" className="bar__link bar__link--quiet" data-testid="nav-support" aria-label="Help"><HelpCircle {...I} /><span className="bar__help-text">Help</span></NavLink>
           <NavLink to="/settings" className="bar__icon" aria-label="Settings" data-testid="nav-settings"><Settings {...I} /></NavLink>
           <NavLink to="/notifications" className="bar__icon" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="nav-notifications">
             <Bell {...I} />{unread > 0 && <span className="dot-count" data-testid="notifications-unread">{unread > 99 ? '99+' : unread}</span>}
@@ -119,8 +120,9 @@ export function AppShell() {
 
 export function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user, ready } = useAuth();
+  const loc = useLocation() as { state?: { from?: string } };
   if (!ready) return null;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={loc.state?.from || '/'} replace />;
   return <>{children}</>;
 }
 
