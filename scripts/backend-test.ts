@@ -182,6 +182,27 @@ async function loginAs(email: string) {
   r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', ssn: '123-45-6789', email: 'new@x.test', phone: '4155550100', password: 'Good@1234', confirmPassword: 'Good@1234', acceptTerms: true });
   r = await call('POST', '/auth/register/verify', { challengeId: r.data.challenge.id, code: '123456' });
   check('registered', !!r.data?.token, r);
+  // New account: opening deposit, backed by a transaction, totals reconcile; sign out and back in works
+  token = r.data?.token;
+  let nd = await call('GET', '/dashboard');
+  check('opening deposit balance', nd.data?.total === 100000, nd.data?.total);
+  check('opening deposit txn', nd.data?.recent?.[0]?.remarks === 'Opening deposit' && nd.data.recent[0].amount === 100000, nd.data?.recent?.[0]);
+  check('opening deposit counts as money in', nd.data?.moneyIn === 100000, nd.data?.moneyIn);
+  const newAcct = (await call('GET', '/accounts')).data.accounts[0];
+  await call('POST', '/playground/balance', { accountId: newAcct.id, amount: '2500' });
+  nd = await call('GET', '/dashboard');
+  check('set balance records deposit', nd.data?.recent?.[0]?.category === 'Deposit' && nd.data.recent[0].amount === 150000, nd.data?.recent?.[0]);
+  check('money in reconciles with balance', nd.data?.moneyIn - nd.data?.moneyOut === nd.data?.total, { in: nd.data?.moneyIn, out: nd.data?.moneyOut, total: nd.data?.total });
+  await call('POST', '/playground/balance', { accountId: newAcct.id, amount: '2000' });
+  nd = await call('GET', '/dashboard');
+  check('lowering balance records adjustment', nd.data?.recent?.[0]?.category === 'Adjustment' && nd.data.recent[0].direction === 'debit' && nd.data.recent[0].amount === 50000, nd.data?.recent?.[0]);
+  await call('POST', '/playground/balance', { accountId: newAcct.id, amount: '2000' });
+  nd = await call('GET', '/dashboard');
+  check('same balance adds no txn', nd.data?.recent?.length === 3, nd.data?.recent?.length);
+  await call('POST', '/auth/logout'); token = null;
+  r = await call('POST', '/auth/login', { email: 'new@x.test', password: 'Good@1234' });
+  r = await call('POST', '/auth/login/verify', { challengeId: r.data?.challenge?.id, code: '123456' });
+  check('new user signs back in', !!r.data?.token, r);
   // --- forgot password
   token = null;
   r = await call('POST', '/auth/forgot', { email: 'nobody@x.test' });

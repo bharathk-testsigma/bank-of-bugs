@@ -12,6 +12,8 @@ const OTP_EXPIRED = '000000';
 const OTP_TTL = 2 * MIN;
 const LOCK_MS = 15 * MIN;
 const r = (dollars: number) => Math.round(dollars * 100);
+/** Every account opened through sign-up starts with this, recorded as an "Opening deposit" transaction. */
+const OPENING_DEPOSIT = r(1000);
 
 class HttpError extends Error {
   constructor(public status: number, public code: string, message: string, public field?: string, public data?: any) { super(message); }
@@ -235,14 +237,20 @@ const registerVerify: Handler = (c) => {
   };
   c.db.users.push(user);
   const number = '400210' + String(1_000_000 + (c.db.seq % 8_999_999)).slice(0, 7);
-  const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'checking', name: 'Checking', number, routing: BOB_ROUTING, branch: 'Bug Syndicate, Online', balance: 0, status: 'active', openedAt: c.now };
+  const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'checking', name: 'Checking', number, routing: BOB_ROUTING, branch: 'Bug Syndicate, Online', balance: OPENING_DEPOSIT, status: 'active', openedAt: c.now };
   c.db.accounts.push(acct);
+  // New accounts start funded, with a real transaction behind the balance so history and totals add up.
+  c.db.transactions.unshift({
+    id: newRef(c.db), userId: user.id, accountId: acct.id, direction: 'credit', amount: OPENING_DEPOSIT,
+    counterparty: 'Opening deposit', category: 'Income', method: 'Internal', status: 'success',
+    remarks: 'Opening deposit', createdAt: c.now, balanceAfter: OPENING_DEPOSIT,
+  });
   let digits = '4111';
   for (let i = 0; i < 11; i++) digits += String((c.db.seq * (i + 7)) % 10);
   digits = luhnComplete(digits);
   const exp = new Date(c.now + 5 * 365 * DAY);
   c.db.cards.push({ id: newId(c.db, 'card'), userId: user.id, accountId: acct.id, kind: 'debit', network: 'Visa', number: digits, cvv: String(100 + (c.db.seq % 900)), holder: user.name.toUpperCase(), expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}`, status: 'active', limits: { daily: r(3000), atm: r(500), online: true, international: false, contactless: true } });
-  notify(c.db, user.id, 'info', 'Welcome to Bug Syndicate', 'Your checking account is ready. Add money or a recipient to get started.', c.now);
+  notify(c.db, user.id, 'info', 'Welcome to Bug Syndicate', `Your checking account is ready with an opening deposit of ${usd(OPENING_DEPOSIT)}. Add a recipient to get started.`, c.now);
   return startSession(c, user);
 };
 
@@ -952,7 +960,16 @@ const pgBalance: Handler = (c) => {
   if (!a) fail(404, 'ACCOUNT_NOT_FOUND', 'No such account.');
   const amount = parseAmount(c.req.body?.amount ?? '');
   if (isNaN(amount)) fail(400, 'INVALID_AMOUNT', 'Enter an amount in dollars.', 'amount');
+  const diff = amount - a!.balance;
   a!.balance = amount; c.dirty = true;
+  // Record the change as a transaction so history, monthly in/out and the balance chart stay consistent.
+  if (diff !== 0) {
+    c.db.transactions.unshift({
+      id: newRef(c.db), userId: a!.userId, accountId: a!.id, direction: diff > 0 ? 'credit' : 'debit', amount: Math.abs(diff),
+      counterparty: diff > 0 ? 'Deposit' : 'Balance adjustment', category: diff > 0 ? 'Deposit' : 'Adjustment', method: 'Internal', status: 'success',
+      remarks: diff > 0 ? 'Deposit' : 'Balance adjustment', createdAt: c.now, balanceAfter: amount,
+    });
+  }
   return { account: a };
 };
 const pgLimits: Handler = (c) => {

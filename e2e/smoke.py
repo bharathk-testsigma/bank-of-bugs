@@ -286,7 +286,8 @@ def t_register(page):
     tid(page, 'register-continue').click()
     otp(page, 'register-otp')
     expect(tid(page, 'welcome-alert')).to_be_visible(timeout=8000)
-    expect(tid(page, 'recent-empty')).to_be_visible()
+    expect(tid(page, 'dashboard-total')).to_have_text('$1,000.00', timeout=8000)
+    expect(tid(page, 'recent-transactions')).to_contain_text('Opening deposit')
     page.screenshot(path=SHOTS + 'register-welcome.png', full_page=True)
 
 @step('mobile layout: bottom nav and menu')
