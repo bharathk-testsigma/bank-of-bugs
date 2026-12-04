@@ -95,8 +95,8 @@ export function StatementsPage() {
           <div className="stack" style={{ color: 'var(--text)' }}>
             <div className="stat-row">
               <div className="stat"><div className="small text-2">Opening</div><div className="stat__value" data-testid="statement-opening">{usd(view.opening)}</div></div>
-              <div className="stat"><div className="small text-2">Money in</div><div className="stat__value text-success">+{usd(view.totalIn)}</div></div>
-              <div className="stat"><div className="small text-2">Money out</div><div className="stat__value">{'−'}{usd(view.totalOut)}</div></div>
+              <div className="stat"><div className="small text-2">Money in</div><div className={view.totalIn ? 'stat__value text-success' : 'stat__value'}>{view.totalIn ? '+' : ''}{usd(view.totalIn)}</div></div>
+              <div className="stat"><div className="small text-2">Money out</div><div className="stat__value">{view.totalOut ? '−' : ''}{usd(view.totalOut)}</div></div>
               <div className="stat"><div className="small text-2">Closing</div><div className="stat__value" data-testid="statement-closing">{usd(view.closing)}</div></div>
             </div>
             {view.rows.length === 0 ? <Alert tone="info" testId="statement-no-txns">No transactions in this month.</Alert> : (

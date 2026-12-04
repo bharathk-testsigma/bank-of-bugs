@@ -59,7 +59,7 @@ function UserMenu() {
   const initials = user.name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div className="user-menu" ref={ref}>
-      <button type="button" className="user-btn" aria-expanded={open} aria-controls="user-menu-list" onClick={() => setOpen((o) => !o)} data-testid="user-menu">
+      <button type="button" className="user-btn" aria-label={`Account menu, ${user.name}`} title={user.name} aria-expanded={open} aria-controls="user-menu-list" onClick={() => setOpen((o) => !o)} data-testid="user-menu">
         <span className="avatar" aria-hidden="true">{initials}</span>
         <span className="user-name">{user.name.split(' ')[0]}</span>
       </button>

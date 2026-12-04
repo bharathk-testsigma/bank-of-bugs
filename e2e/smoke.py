@@ -290,6 +290,18 @@ def t_register(page):
     expect(tid(page, 'recent-transactions')).to_contain_text('Opening deposit')
     page.screenshot(path=SHOTS + 'register-welcome.png', full_page=True)
 
+@step('desktop header fits at every width: no clipped or scrolling menu')
+def t_header_fits(page):
+    page.goto(BASE + '#/statements')
+    expect(tid(page, 'nav-statements')).to_be_visible(timeout=8000)
+    for w in [920, 1024, 1190, 1280, 1440, 1600, 1920]:
+        page.set_viewport_size({'width': w, 'height': 800})
+        page.wait_for_timeout(150)
+        r = page.evaluate("""() => { const nav = document.querySelector('.bar__nav'); const um = document.querySelector('[data-testid=user-menu]').getBoundingClientRect();
+          return { scrolls: nav.scrollWidth > nav.clientWidth + 0.5, userOff: um.right > innerWidth }; }""")
+        assert not r['scrolls'] and not r['userOff'], f'header overflows at {w}px: {r}'
+    page.set_viewport_size({'width': 1440, 'height': 900})
+
 @step('mobile layout: bottom nav and menu')
 def t_mobile(page):
     page.set_viewport_size({'width': 390, 'height': 844})
@@ -328,7 +340,7 @@ with sync_playwright() as p:
     login(page, 'nina@bugsyndicate.test')
     page.goto(BASE + '#/'); page.screenshot(path=SHOTS + 'nisha-empty.png', full_page=True)
     page.goto(BASE + '#/playground'); tid(page, 'pg-reset').click(); tid(page, 'pg-reset-confirm').click(); time.sleep(1)
-    t_register(page); t_mobile(page); t_dark(page)
+    t_register(page); t_header_fits(page); t_mobile(page); t_dark(page)
     browser.close()
 
 ok = sum(1 for r in results if r[1])

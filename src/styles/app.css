@@ -753,7 +753,8 @@ body.pg-dark { --ink: #E7ECF5; --hard: 4px 4px 0 #000; --hard-sm: 3px 3px 0 #000
 }
 /* Top bar between tablet and desktop: Help collapses to its icon */
 .bar__link--quiet { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 1480px) { .bar__help-text { display: none; } }
+/* Help label only where the header has room for it (see header budget below). */
+@media (max-width: 1239px) { .bar__help-text { display: none; } }
 @media (max-width: 1240px) { .bar__link { padding: 0 10px; font-size: 14px; } .bar__brand { margin-right: 8px; } }
 /* Contrast */
 .bar .dot-count { color: #0E1B33; font-weight: 800; }
@@ -808,3 +809,15 @@ body.pg-dark { --ink: #E7ECF5; --hard: 4px 4px 0 #000; --hard-sm: 3px 3px 0 #000
 @keyframes bob-listbox-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes bob-listbox-in-up { from { opacity: 0; transform: translateY(calc(-100% + 4px)); } to { opacity: 1; transform: translateY(-100%); } }
 @media (prefers-reduced-motion: reduce) { .bob-listbox, .bob-select-chev { animation: none; transition: none; } }
+
+/* ===== Header budget =====
+   The header is capped at --content-max (1200px) however wide the screen is, so every item must fit
+   in that width for ANY user name. The name lives in the user menu, not the bar; the bar shows initials.
+   Brand 188 + 8 links ~712 + Help 88 + 2 icons 80 + avatar 58 + gaps ~24 = ~1150 of 1200. */
+.bar .user-name { display: none; }
+.bar__link { padding: 0 12px; }
+.bar__nav { flex: none; }
+@media (max-width: 1240px) { .bar__link { padding: 0 9px; } }
+@media (max-width: 1060px) { .bar__link { padding: 0 7px; font-size: 13px; } .bar__nav { gap: 2px; } }
+/* Statement summary in a dialog: an even 2 x 2 grid instead of 3 + 1 orphan. */
+.bob-modal .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
