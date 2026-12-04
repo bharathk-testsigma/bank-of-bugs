@@ -5,6 +5,7 @@ import { api, initTransport, setToken } from './api/client';
 import './styles/tokens.css';
 import './styles/components.css';
 import './styles/app.css';
+import './styles/check-window.css';
 
 async function boot() {
   await initTransport();

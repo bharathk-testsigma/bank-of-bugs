@@ -1,0 +1,88 @@
+/* ===== Check-window theme (Dec 4, 2026). Glass only where it shows something: the balance card
+   over security-print linework, and the sticky top bar. Everything else solid, ink-edged, opaque. ===== */
+:root {
+  --paper: #FBFAF6;
+  --band-flat: #E3EEE6;
+  --guilloche: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22240%22%20height%3D%2248%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%230E1B33%22%20stroke-opacity%3D%22.075%22%20stroke-width%3D%221%22%3E%3Cpolyline%20points%3D%220%2C24.00%204%2C25.87%208%2C27.66%2012%2C29.29%2016%2C30.69%2020%2C31.79%2024%2C32.56%2028%2C32.95%2032%2C32.95%2036%2C32.56%2040%2C31.79%2044%2C30.69%2048%2C29.29%2052%2C27.66%2056%2C25.87%2060%2C24.00%2064%2C22.13%2068%2C20.34%2072%2C18.71%2076%2C17.31%2080%2C16.21%2084%2C15.44%2088%2C15.05%2092%2C15.05%2096%2C15.44%20100%2C16.21%20104%2C17.31%20108%2C18.71%20112%2C20.34%20116%2C22.13%20120%2C24.00%20124%2C25.87%20128%2C27.66%20132%2C29.29%20136%2C30.69%20140%2C31.79%20144%2C32.56%20148%2C32.95%20152%2C32.95%20156%2C32.56%20160%2C31.79%20164%2C30.69%20168%2C29.29%20172%2C27.66%20176%2C25.87%20180%2C24.00%20184%2C22.13%20188%2C20.34%20192%2C18.71%20196%2C17.31%20200%2C16.21%20204%2C15.44%20208%2C15.05%20212%2C15.05%20216%2C15.44%20220%2C16.21%20224%2C17.31%20228%2C18.71%20232%2C20.34%20236%2C22.13%20240%2C24.00%22/%3E%3Cpolyline%20points%3D%220%2C35.26%204%2C36.36%208%2C36.93%2012%2C36.93%2016%2C36.36%2020%2C35.26%2024%2C33.66%2028%2C31.64%2032%2C29.29%2036%2C26.70%2040%2C24.00%2044%2C21.30%2048%2C18.71%2052%2C16.36%2056%2C14.34%2060%2C12.74%2064%2C11.64%2068%2C11.07%2072%2C11.07%2076%2C11.64%2080%2C12.74%2084%2C14.34%2088%2C16.36%2092%2C18.71%2096%2C21.30%20100%2C24.00%20104%2C26.70%20108%2C29.29%20112%2C31.64%20116%2C33.66%20120%2C35.26%20124%2C36.36%20128%2C36.93%20132%2C36.93%20136%2C36.36%20140%2C35.26%20144%2C33.66%20148%2C31.64%20152%2C29.29%20156%2C26.70%20160%2C24.00%20164%2C21.30%20168%2C18.71%20172%2C16.36%20176%2C14.34%20180%2C12.74%20184%2C11.64%20188%2C11.07%20192%2C11.07%20196%2C11.64%20200%2C12.74%20204%2C14.34%20208%2C16.36%20212%2C18.71%20216%2C21.30%20220%2C24.00%20224%2C26.70%20228%2C29.29%20232%2C31.64%20236%2C33.66%20240%2C35.26%22/%3E%3Cpolyline%20points%3D%220%2C31.79%204%2C30.69%208%2C29.29%2012%2C27.66%2016%2C25.87%2020%2C24.00%2024%2C22.13%2028%2C20.34%2032%2C18.71%2036%2C17.31%2040%2C16.21%2044%2C15.44%2048%2C15.05%2052%2C15.05%2056%2C15.44%2060%2C16.21%2064%2C17.31%2068%2C18.71%2072%2C20.34%2076%2C22.13%2080%2C24.00%2084%2C25.87%2088%2C27.66%2092%2C29.29%2096%2C30.69%20100%2C31.79%20104%2C32.56%20108%2C32.95%20112%2C32.95%20116%2C32.56%20120%2C31.79%20124%2C30.69%20128%2C29.29%20132%2C27.66%20136%2C25.87%20140%2C24.00%20144%2C22.13%20148%2C20.34%20152%2C18.71%20156%2C17.31%20160%2C16.21%20164%2C15.44%20168%2C15.05%20172%2C15.05%20176%2C15.44%20180%2C16.21%20184%2C17.31%20188%2C18.71%20192%2C20.34%20196%2C22.13%20200%2C24.00%20204%2C25.87%20208%2C27.66%20212%2C29.29%20216%2C30.69%20220%2C31.79%20224%2C32.56%20228%2C32.95%20232%2C32.95%20236%2C32.56%20240%2C31.79%22/%3E%3Cpolyline%20points%3D%220%2C24.00%204%2C21.30%208%2C18.71%2012%2C16.36%2016%2C14.34%2020%2C12.74%2024%2C11.64%2028%2C11.07%2032%2C11.07%2036%2C11.64%2040%2C12.74%2044%2C14.34%2048%2C16.36%2052%2C18.71%2056%2C21.30%2060%2C24.00%2064%2C26.70%2068%2C29.29%2072%2C31.64%2076%2C33.66%2080%2C35.26%2084%2C36.36%2088%2C36.93%2092%2C36.93%2096%2C36.36%20100%2C35.26%20104%2C33.66%20108%2C31.64%20112%2C29.29%20116%2C26.70%20120%2C24.00%20124%2C21.30%20128%2C18.71%20132%2C16.36%20136%2C14.34%20140%2C12.74%20144%2C11.64%20148%2C11.07%20152%2C11.07%20156%2C11.64%20160%2C12.74%20164%2C14.34%20168%2C16.36%20172%2C18.71%20176%2C21.30%20180%2C24.00%20184%2C26.70%20188%2C29.29%20192%2C31.64%20196%2C33.66%20200%2C35.26%20204%2C36.36%20208%2C36.93%20212%2C36.93%20216%2C36.36%20220%2C35.26%20224%2C33.66%20228%2C31.64%20232%2C29.29%20236%2C26.70%20240%2C24.00%22/%3E%3Cpolyline%20points%3D%220%2C16.21%204%2C15.44%208%2C15.05%2012%2C15.05%2016%2C15.44%2020%2C16.21%2024%2C17.31%2028%2C18.71%2032%2C20.34%2036%2C22.13%2040%2C24.00%2044%2C25.87%2048%2C27.66%2052%2C29.29%2056%2C30.69%2060%2C31.79%2064%2C32.56%2068%2C32.95%2072%2C32.95%2076%2C32.56%2080%2C31.79%2084%2C30.69%2088%2C29.29%2092%2C27.66%2096%2C25.87%20100%2C24.00%20104%2C22.13%20108%2C20.34%20112%2C18.71%20116%2C17.31%20120%2C16.21%20124%2C15.44%20128%2C15.05%20132%2C15.05%20136%2C15.44%20140%2C16.21%20144%2C17.31%20148%2C18.71%20152%2C20.34%20156%2C22.13%20160%2C24.00%20164%2C25.87%20168%2C27.66%20172%2C29.29%20176%2C30.69%20180%2C31.79%20184%2C32.56%20188%2C32.95%20192%2C32.95%20196%2C32.56%20200%2C31.79%20204%2C30.69%20208%2C29.29%20212%2C27.66%20216%2C25.87%20220%2C24.00%20224%2C22.13%20228%2C20.34%20232%2C18.71%20236%2C17.31%20240%2C16.21%22/%3E%3Cpolyline%20points%3D%220%2C12.74%204%2C14.34%208%2C16.36%2012%2C18.71%2016%2C21.30%2020%2C24.00%2024%2C26.70%2028%2C29.29%2032%2C31.64%2036%2C33.66%2040%2C35.26%2044%2C36.36%2048%2C36.93%2052%2C36.93%2056%2C36.36%2060%2C35.26%2064%2C33.66%2068%2C31.64%2072%2C29.29%2076%2C26.70%2080%2C24.00%2084%2C21.30%2088%2C18.71%2092%2C16.36%2096%2C14.34%20100%2C12.74%20104%2C11.64%20108%2C11.07%20112%2C11.07%20116%2C11.64%20120%2C12.74%20124%2C14.34%20128%2C16.36%20132%2C18.71%20136%2C21.30%20140%2C24.00%20144%2C26.70%20148%2C29.29%20152%2C31.64%20156%2C33.66%20160%2C35.26%20164%2C36.36%20168%2C36.93%20172%2C36.93%20176%2C36.36%20180%2C35.26%20184%2C33.66%20188%2C31.64%20192%2C29.29%20196%2C26.70%20200%2C24.00%20204%2C21.30%20208%2C18.71%20212%2C16.36%20216%2C14.34%20220%2C12.74%20224%2C11.64%20228%2C11.07%20232%2C11.07%20236%2C11.64%20240%2C12.74%22/%3E%3C/g%3E%3C/svg%3E");
+  --frost: rgba(255,255,255,.86);
+  --frost-edge: rgba(14,27,51,.14);
+  --panel-edge: rgba(14,27,51,.85);
+}
+:root body { background: var(--paper); }
+
+/* Band: flat check-paper green with security linework, full bleed, square, shorter */
+:root .home-head, :root .page-head {
+  background: var(--guilloche) repeat, var(--band-flat); border-radius: 0; padding-top: 32px; padding-bottom: 28px;
+  border-bottom: 1px solid rgba(14,27,51,.12);
+}
+:root .home-head { align-items: stretch; }
+
+/* Glass surface 1: the balance, a check window over the linework */
+:root .home-head > div:first-child {
+  background: var(--frost); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--frost-edge); border-radius: 10px; padding: 18px 24px 16px; min-width: 460px;
+}
+:root .home-head__label { color: #2F6B4F; }
+:root .home-head .credit, :root .home-head__flows .credit { color: #075E38; }
+:root .home-actions { align-self: flex-end; }
+:root .home-actions .act:not(.act--primary) { background: #FFFFFF; }
+
+/* Glass surface 2: the top bar */
+:root .bar {
+  background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--panel-edge);
+}
+
+/* Panels: solid, 10px, 1px ink edge, hard offset only on the primary panel, no blurred shadows */
+:root .bob-card, :root .sheet, :root .acct-row, :root .bob-table-wrap {
+  background: #FFFFFF; border: 1px solid var(--panel-edge) !important; border-radius: 10px; box-shadow: none !important;
+}
+:root .home > section.sheet { box-shadow: 0 3px 0 #0E1B33 !important; }
+:root .sheet--split > .side { border-left: 1px solid var(--panel-edge); }
+:root .ledger__date { background: #F1F4F2; }
+:root .stmt td, :root .ledger, :root .bob-num { font-variant-numeric: tabular-nums; }
+:root .spend__track { border: 1px solid rgba(14,27,51,.35); background: #F1F4F2; }
+:root .bline__dot { border: 2px solid #0E1B33; }
+:root .fineprint { border-top: 1px solid rgba(14,27,51,.2); }
+
+/* Sign-in: flat paper shelf with the same linework, packs as solid statement envelopes, form unframed */
+:root .shelf { background: var(--guilloche) repeat, var(--band-flat); }
+:root .pack { border: 1px solid var(--panel-edge); border-radius: 10px; box-shadow: 0 3px 0 #0E1B33; }
+:root .pack__label { border-radius: 6px; border: 1px solid var(--panel-edge) !important; background: #FFFFFF; }
+:root .auth--shelf .auth__panel { background: var(--paper); }
+:root .auth--shelf .bob-input { border: 1px solid var(--panel-edge); border-radius: 6px; background: #FFFFFF; }
+:root .picker__btn { border: 1px solid var(--panel-edge); border-radius: 6px; background: #FFFFFF; }
+:root .picker__btn:hover { box-shadow: 0 2px 0 #0E1B33; transform: none; }
+
+@media (max-width: 900px) {
+  :root .home-head > div:first-child { min-width: 0; width: 100%; }
+}
+
+
+/* Brand shadows everywhere follow the same rule: a short straight drop, never a blurred one */
+:root { --hard: 0 3px 0 var(--ink); --hard-sm: 0 2px 0 var(--ink); }
+:root .act:hover, :root .bob-btn--secondary:hover { transform: none; }
+:root .check, :root .pcard { border: 1px solid var(--panel-edge); border-radius: 10px; }
+:root .bob-modal, :root .bob-drawer { border: 1px solid var(--panel-edge) !important; box-shadow: 0 3px 0 #0E1B33, 0 24px 60px -24px rgba(14,27,51,.45) !important; border-radius: 10px; }
+:root .bob-listbox { border: 1px solid var(--panel-edge); border-radius: 10px; box-shadow: 0 3px 0 #0E1B33; }
+:root .bob-listbox__opt { border-radius: 6px; }
+:root .bob-input, :root .bob-otp__box { border: 1px solid var(--panel-edge); border-radius: 6px; }
+:root .bob-select.is-open { box-shadow: 0 2px 0 #0E1B33; }
+:root .bob-badge { border-width: 1px; }
+
+/* Dark theme: same structure on night paper; linework flips to light ink */
+[data-theme="dark"] {
+  --paper: #0C1424; --band-flat: #12291F; --panel-edge: rgba(231,236,245,.35); --frost: rgba(18,30,52,.82); --frost-edge: rgba(231,236,245,.18);
+  --guilloche: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22240%22%20height%3D%2248%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23E7ECF5%22%20stroke-opacity%3D%22.06%22%3E%3Cpath%20d%3D%22M0%2024%20Q30%2010%2060%2024%20T120%2024%20T180%2024%20T240%2024%22/%3E%3Cpath%20d%3D%22M0%2024%20Q30%2038%2060%2024%20T120%2024%20T180%2024%20T240%2024%22/%3E%3Cpath%20d%3D%22M0%2018%20Q30%204%2060%2018%20T120%2018%20T180%2018%20T240%2018%22/%3E%3Cpath%20d%3D%22M0%2030%20Q30%2044%2060%2030%20T120%2030%20T180%2030%20T240%2030%22/%3E%3C/g%3E%3C/svg%3E");
+  --hard: 0 3px 0 #000; --hard-sm: 0 2px 0 #000;
+}
+[data-theme="dark"] .bob-card, [data-theme="dark"] .sheet, [data-theme="dark"] .acct-row, [data-theme="dark"] .bob-table-wrap,
+[data-theme="dark"] .pack__label, [data-theme="dark"] .picker__btn, [data-theme="dark"] .home-actions .act:not(.act--primary),
+[data-theme="dark"] .auth--shelf .bob-input { background: var(--surface); }
+[data-theme="dark"] .ledger__date, [data-theme="dark"] .spend__track { background: #15213A; }
+[data-theme="dark"] .bar { background: rgba(12,20,36,.86); }
+[data-theme="dark"] .home-head__label { color: #7FE0A8; }
+[data-theme="dark"] .home-head .credit, [data-theme="dark"] .home-head__flows .credit { color: #7FE0A8; }
+[data-theme="dark"] .home > section.sheet, [data-theme="dark"] .pack, [data-theme="dark"] .bob-listbox { box-shadow: 0 3px 0 #000 !important; }
+[data-theme="dark"] .auth--shelf .auth__panel { background: var(--paper); }
+:root .card-pick { border-radius: 14px; }
