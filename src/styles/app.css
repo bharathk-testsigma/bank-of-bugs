@@ -482,3 +482,19 @@ a.bob-btn { text-decoration: none; }
 .auth__foot { margin-top: auto !important; }
 @media (max-width: 1180px) { .spec--routing, .spec--toggle, .spec--badges { display: none; } }
 @media (max-width: 900px) { .specs { display: none; } .auth__box { border: 0; padding: 8px 0; background: transparent; } .auth__panel { background: var(--surface); } }
+
+/* Backdrop as a tone-on-tone print, like pattern on packaging: one pale tint, never competing with the form */
+.specs { --tint-line: #D2DAE5; --tint-ink: #B9C3D2; --tint-fill: #F3F5F8; }
+.spec { opacity: 1; outline: 1px dashed var(--tint-line); }
+.spec__tag { background: transparent; color: var(--tint-ink); border: 1px solid var(--tint-line); font-weight: 500; }
+.specs, .specs * { color: var(--tint-ink) !important; }
+.sp-otp span, .sp-input, .sp-badges span, .sp-row, .sp-toggle, .sp-check { background: var(--tint-fill) !important; border-color: var(--tint-line) !important; }
+.sp-otp span.is-on, .sp-input.is-bad { border-width: 1px !important; }
+.sp-check strong, .sp-check em { border-color: var(--tint-line) !important; }
+.sp-check b { border-color: var(--tint-line) !important; }
+.sp-toggle i { background: var(--tint-line) !important; }
+.sp-toggle i::after { background: var(--tint-fill) !important; }
+.sp-btn { background: var(--tint-line) !important; color: var(--tint-fill) !important; }
+.auth__box { box-shadow: 0 1px 2px rgba(14,27,51,.05), 0 12px 32px rgba(14,27,51,.07); }
+@media (max-width: 1180px) { .spec--routing, .spec--toggle, .spec--badges { display: block; } }
+[data-theme="dark"] .specs { --tint-line: #2A3854; --tint-ink: #3A4A69; --tint-fill: #172238; }
