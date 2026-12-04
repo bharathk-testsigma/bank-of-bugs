@@ -16,17 +16,51 @@ export function setToken(t: string | null) {
   try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch { /* storage blocked */ }
 }
 
-type Mode = 'sw' | 'page';
+type Mode = 'sw' | 'page' | 'remote';
 let mode: Mode = 'page';
 let ready: Promise<Mode> | null = null;
 
 export function transportMode() { return mode; }
 
+// Remote mode talks to the real server backend (Netlify Function + Postgres). Each browser
+// gets its own isolated sandbox over there, named by a persistent id sent with every call.
+const SANDBOX_KEY = 'bob.sandbox';
+const TRANSPORT_KEY = 'bob.transport';
+let memSandbox: string | null = null;
+export function sandboxId(): string {
+  try {
+    let id = localStorage.getItem(SANDBOX_KEY);
+    if (!id) { id = 'sb_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem(SANDBOX_KEY, id); }
+    return id;
+  } catch {
+    if (!memSandbox) memSandbox = 'sb_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    return memSandbox;
+  }
+}
+
+function wantedTransport(): string | null {
+  const forced = new URLSearchParams(location.search).get('transport');
+  if (forced) {
+    try { if (forced === 'remote') localStorage.setItem(TRANSPORT_KEY, 'remote'); else localStorage.removeItem(TRANSPORT_KEY); } catch { /* storage blocked */ }
+    return forced;
+  }
+  try { if (localStorage.getItem(TRANSPORT_KEY) === 'remote') return 'remote'; } catch { /* storage blocked */ }
+  if (import.meta.env.VITE_API_REMOTE === '1') return 'remote';
+  return null;
+}
+
 /** Registers the service worker once and waits until it controls the page (max ~4s), else falls back to in-page. */
 export function initTransport(): Promise<Mode> {
   if (ready) return ready;
   ready = (async () => {
-    const forced = new URLSearchParams(location.search).get('transport');
+    const forced = wantedTransport();
+    if (forced === 'remote') {
+      // The real backend: make sure no stale service worker intercepts /api/* first.
+      if ('serviceWorker' in navigator) {
+        try { for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister(); } catch { /* fine */ }
+      }
+      return (mode = 'remote');
+    }
     if (forced === 'page' || import.meta.env.DEV || !('serviceWorker' in navigator) || !window.isSecureContext) return (mode = 'page');
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
@@ -56,16 +90,23 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   await initTransport();
   const token = getToken();
   let status: number, payload: any;
-  if (mode === 'sw') {
+  if (mode === 'sw' || mode === 'remote') {
     let res: Response;
     try {
       res = await fetch('api' + path + qs(query), {
         method,
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: 'Bearer ' + token } : {}),
+          ...(mode === 'remote' ? { 'X-Sandbox': sandboxId() } : {}),
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: 'no-store',
       });
     } catch {
+      throw new ApiError('NETWORK', 'We couldn’t reach the bank. Check your connection and try again.', 0);
+    }
+    if (res.headers.get('X-Simulated') === 'network') {
       throw new ApiError('NETWORK', 'We couldn’t reach the bank. Check your connection and try again.', 0);
     }
     status = res.status;

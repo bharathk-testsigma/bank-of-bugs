@@ -2,7 +2,22 @@
 import { handle } from '../src/backend/server';
 
 let token: string | null = null;
+// With API_BASE set, the same checks run over HTTP against the real server backend
+// (e.g. API_BASE=http://localhost:8788 after starting scripts/serve-api.ts), in a sandbox of their own.
+const BASE = process.env.API_BASE;
+const SANDBOX = process.env.API_SANDBOX || 'test_' + Date.now().toString(36);
 async function call(method: string, path: string, body?: any, query: Record<string, string> = {}) {
+  if (BASE) {
+    const q = new URLSearchParams(query).toString();
+    const res = await fetch(BASE + '/api' + path + (q ? '?' + q : ''), {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-Sandbox': SANDBOX, ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (res.headers.get('x-simulated') === 'network') return { status: 0, data: undefined, error: undefined, network: true };
+    const payload: any = await res.json().catch(() => null);
+    return { status: res.status, data: payload?.data, error: payload?.error, network: false };
+  }
   const res = await handle({ method, path, query, body, token });
   return { status: res.status, data: res.body?.data, error: res.body?.error, network: res.networkError };
 }

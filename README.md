@@ -60,6 +60,24 @@ Limits: $5,000 per transfer, $10,000 per day, $1,000 to an unverified recipient.
 - Deterministic seed data: the same refs, names and amounts every time.
 - Reset in one step: open `/?reset=true` (or `#/playground?reset=1`), or use the playground button.
 
+## Two backends, same rules
+
+The app ships with two interchangeable backends running the exact same business rules (`src/backend/server.ts`):
+
+1. **In-browser (default).** Zero cost, zero hosting, fully deterministic — see "How it works" below.
+2. **Real server.** A Netlify Function (`netlify/functions/api.mts`) serving `/api/*` from Postgres (Neon). Turn it on per browser with `?transport=remote` (persists until `?transport=sw` or `?transport=page`). Every visitor still gets an **isolated sandbox**: the client sends a per-browser `X-Sandbox` id, each sandbox is one row in Postgres, and a per-sandbox advisory lock serializes writes so parallel requests never lose updates. Playground reset re-seeds only your sandbox; sandboxes idle 14+ days are cleaned up.
+
+To deploy the real backend: create a free [Neon](https://neon.tech) project and set its connection string as the `DATABASE_URL` environment variable in the Netlify site. Without `DATABASE_URL`, remote mode returns errors — the default in-browser mode is unaffected.
+
+To develop or test against it locally:
+
+```bash
+DATABASE_URL=postgres://... npm run serve:api    # real backend on http://localhost:8788/api
+npm run dev                                      # dev server proxies /api to it; open ?transport=remote
+npm run test:backend:remote                      # the same 61 contract checks, over HTTP
+npm run test:redteam:remote                      # red-team regressions, over HTTP
+```
+
 ## How it works (no server, no cost)
 
 The "backend" is a simulated banking API that runs in the browser:

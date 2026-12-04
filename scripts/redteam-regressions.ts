@@ -1,7 +1,22 @@
 // Regression checks for the red-team findings (Dec 2026). Run: npx tsx scripts/redteam-regressions.ts
 import { handle, luhnComplete } from '../src/backend/server';
 let token: string | null = null;
-const call = async (method: string, path: string, body?: any, query: Record<string, string> = {}) => { const r = await handle({ method, path, query, body, token }); return { status: r.status, data: r.body?.data, error: r.body?.error }; };
+const BASE = process.env.API_BASE;
+const SANDBOX = process.env.API_SANDBOX || 'rt_' + Date.now().toString(36);
+const call = async (method: string, path: string, body?: any, query: Record<string, string> = {}) => {
+  if (BASE) {
+    const q = new URLSearchParams(query).toString();
+    const res = await fetch(BASE + '/api' + path + (q ? '?' + q : ''), {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-Sandbox': SANDBOX, ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const payload: any = await res.json().catch(() => null);
+    return { status: res.status, data: payload?.data, error: payload?.error };
+  }
+  const r = await handle({ method, path, query, body, token });
+  return { status: r.status, data: r.body?.data, error: r.body?.error };
+};
 let fails = 0, passes = 0;
 const check = (n: string, ok: boolean, x?: any) => { if (ok) passes++; else { fails++; console.log('FAIL', n, JSON.stringify(x ?? '').slice(0, 260)); } };
 const login = async (email: string) => { const a = await call('POST', '/auth/login', { email, password: 'Test@1234' }); const b = await call('POST', '/auth/login/verify', { challengeId: a.data.challenge.id, code: '123456' }); token = b.data.token; };

@@ -9,15 +9,21 @@
     "build": "tsc --noEmit && vite build && vite build -c vite.sw.config.ts",
     "preview": "vite preview",
     "test:backend": "tsx scripts/backend-test.ts",
-    "test:redteam": "tsx scripts/redteam-regressions.ts"
+    "test:redteam": "tsx scripts/redteam-regressions.ts",
+    "serve:api": "tsx scripts/serve-api.ts",
+    "test:backend:remote": "API_BASE=http://localhost:8788 tsx scripts/backend-test.ts",
+    "test:redteam:remote": "API_BASE=http://localhost:8788 tsx scripts/redteam-regressions.ts"
   },
   "dependencies": {
     "lucide-react": "0.460.0",
+    "pg": "^8.23.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "6.28.0"
   },
   "devDependencies": {
+    "@netlify/functions": "^6.1.2",
+    "@types/pg": "^8.23.1",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
