@@ -17,8 +17,14 @@ function getPool(): pg.Pool {
   pool = new Pool({
     connectionString: url,
     max: 3,
-    ssl: /neon\.tech|sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined,
+    // Neon's free plan scales compute to zero when idle, which kills open sockets.
+    // Short idle timeout discards stale clients, and the error handler stops a dying
+    // idle client from crashing the whole function instance (the cause of cold 502s).
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 15_000,
+    ssl: /neon\.tech|neon\.com|sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined,
   });
+  pool.on('error', () => { /* dead idle client (e.g. Neon scaled to zero); pool discards it */ });
   return pool;
 }
 
@@ -76,11 +82,30 @@ export const pgDriver: StorageDriver = {
   // One transaction per request, holding a per-sandbox advisory lock: requests to the same
   // sandbox run one after another (no lost updates), different sandboxes run in parallel.
   async serial<T>(task: () => Promise<T>): Promise<T> {
-    await ensureSchema();
-    const client = await getPool().connect();
+    // Opening the transaction can fail on a connection that died while Neon was scaled
+    // to zero. Nothing has run yet at that point, so retrying on a fresh connection is
+    // safe; the retry also gives Neon's compute time to wake.
+    const client = await (async () => {
+      for (let attempt = 1; ; attempt++) {
+        let c: pg.PoolClient | null = null;
+        try {
+          await ensureSchema();
+          c = await getPool().connect();
+          await c.query('BEGIN');
+          await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['sandbox:' + sandbox]);
+          return c;
+        } catch (e) {
+          schemaReady = null;
+          if (c) {
+            await c.query('ROLLBACK').catch(() => undefined);
+            c.release(true);
+          }
+          if (attempt >= 3) throw e;
+          await new Promise((r) => setTimeout(r, 300 * attempt));
+        }
+      }
+    })();
     try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['sandbox:' + sandbox]);
       tx = client;
       const out = await task();
       await client.query('COMMIT');

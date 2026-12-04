@@ -27,13 +27,20 @@ export async function handleHttp(req: Request): Promise<Response> {
 
   if (req.method === 'POST' && path === '/playground/reset') void cleanupStale();
 
-  const res = await handle({
-    method: req.method,
-    path,
-    query: Object.fromEntries(url.searchParams.entries()),
-    body,
-    token: auth && auth.startsWith('Bearer ') ? auth.slice(7) : null,
-  });
+  let res;
+  try {
+    res = await handle({
+      method: req.method,
+      path,
+      query: Object.fromEntries(url.searchParams.entries()),
+      body,
+      token: auth && auth.startsWith('Bearer ') ? auth.slice(7) : null,
+    });
+  } catch (e) {
+    // Never let the function itself crash into a bare 502: the app gets a real error envelope.
+    console.error('backend error', e);
+    return json(500, { error: { code: 'SERVER_ERROR', message: 'Something went wrong on our side. Please try again.' } });
+  }
 
   // A simulated network failure can't abort a real connection from a function, so it travels
   // as a marked 502 that the remote client turns into the same NETWORK error testers assert on.
