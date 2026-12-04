@@ -10,39 +10,38 @@ import { OtpPanel } from '../components/Otp';
 import { Alert, Button, Checkbox, PasswordInput, TextInput } from '../components/ui';
 
 const TEST_USERS = [
-  { id: 'avery', email: 'avery@bankofbugs.test', name: 'Avery', role: 'Everyday' },
-  { id: 'nina', email: 'nina@bankofbugs.test', name: 'Nina', role: 'New' },
-  { id: 'paige', email: 'paige@bankofbugs.test', name: 'Paige', role: 'Power' },
-  { id: 'owen', email: 'owen@bankofbugs.test', name: 'Owen', role: 'Low cash' },
-  { id: 'leo', email: 'leo@bankofbugs.test', name: 'Leo', role: 'Locked' },
+  { id: 'avery', email: 'avery@bugsyndicate.test', name: 'Avery', role: 'Everyday' },
+  { id: 'nina', email: 'nina@bugsyndicate.test', name: 'Nina', role: 'New' },
+  { id: 'paige', email: 'paige@bugsyndicate.test', name: 'Paige', role: 'Power' },
+  { id: 'owen', email: 'owen@bugsyndicate.test', name: 'Owen', role: 'Low cash' },
+  { id: 'leo', email: 'leo@bugsyndicate.test', name: 'Leo', role: 'Locked' },
 ];
 
 const PACKS = [
-  { id: 'checking', name: 'Checking', line: 'For everyday money.', ingredients: 'Instant and ACH transfers, bill pay, up to $5,000 a transfer.', free: 'monthly fees' },
-  { id: 'savings', name: 'Savings', line: 'For money that stays put.', ingredients: 'Moves to checking in seconds, monthly statements.', free: 'minimum balances' },
-  { id: 'card', name: 'Debit card', line: 'Visa or Mastercard.', ingredients: 'One-tap freeze, your own limits, contactless.', free: 'foreign spending (until you say so)' },
-];
+  { id: 'checking', name: 'Checking', line: 'For everyday money.', includes: 'Instant and ACH transfers, bill pay, a debit card.', terms: [['Limits', '$5,000 a transfer, $10,000 a day.'], ['Monthly fee', 'None.']] },
+  { id: 'savings', name: 'Savings', line: 'For money that stays put.', includes: 'Transfers to checking in seconds, monthly statements.', terms: [['Minimum balance', 'None.'], ['Monthly fee', 'None.']] },
+  { id: 'card', name: 'Debit card', line: 'Visa or Mastercard.', includes: 'Freeze in one tap, contactless, your own spending limits.', terms: [['ATM cash', 'Up to $2,000 a day.'], ['Abroad', 'Off until you turn it on.']] },
+]
 
 /** The products, shown like packaged goods with everything printed on the front. */
 function Shelf() {
   return (
     <section className="shelf" aria-labelledby="shelf-h">
-      <Link to="/login" className="shelf__logo" aria-label="Bank of Bugs"><LogoMark size={36} /><span>Bank of Bugs</span></Link>
+      <Link to="/login" className="shelf__logo" aria-label="Bug Syndicate"><LogoMark size={36} /><span>Bug Syndicate</span></Link>
       <div className="shelf__intro">
-        <h2 id="shelf-h">Three products.<br />Everything on the front.</h2>
-        <p>No fine print on the back. The money is pretend, the rules are real.</p>
+        <h2 id="shelf-h">Checking, savings and cards.<br />Every rule stated up front.</h2>
+        <p>The money is simulated. Limits, verification codes and failures behave like a real bank, so your tests do too.</p>
       </div>
       <ul className="packs">
         {PACKS.map((p) => (
           <li key={p.id} className={`pack pack--${p.id}`} data-testid={`pack-${p.id}`}>
-            <span className="pack__seal" aria-hidden="true" />
-            <span className="pack__brand"><LogoMark size={18} />Bank of Bugs</span>
+            <span className="pack__brand"><LogoMark size={18} />Bug Syndicate</span>
             <h3 className="pack__name">{p.name}</h3>
             <p className="pack__line">{p.line}</p>
-            <div className="pack__label">
-              <p><strong>Ingredients:</strong> {p.ingredients}</p>
-              <p className="pack__free"><strong>Free from:</strong> {p.free}.</p>
-            </div>
+            <dl className="pack__label">
+              <div><dt>Includes</dt><dd>{p.includes}</dd></div>
+              {p.terms.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
           </li>
         ))}
       </ul>
@@ -56,7 +55,7 @@ function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (
       <Shelf />
       <main className="auth__panel" id="main">
         <div className="auth__box">
-          <div className="row topbar__brand" style={{ display: 'flex' }}><LogoMark size={32} variant="light" /><strong>Bank of Bugs</strong></div>
+          <div className="row topbar__brand" style={{ display: 'flex' }}><LogoMark size={32} variant="light" /><strong>Bug Syndicate</strong></div>
           {children}
           {onPick && (
             <section className="picker" aria-labelledby="picker-h" data-testid="login-demo-users">
@@ -310,7 +309,7 @@ export function ForgotPasswordPage() {
     <AuthFrame>
       <div>
         <h1 className="auth__title">{stage === 'password' ? 'Choose a new password' : 'Reset your password'}</h1>
-        {stage === 'email' && <p className="text-2" style={{ marginTop: 4 }}>Enter the email you use for Bank of Bugs. We&rsquo;ll send a code to your registered mobile number.</p>}
+        {stage === 'email' && <p className="text-2" style={{ marginTop: 4 }}>Enter the email you use for Bug Syndicate. We&rsquo;ll send a code to your registered mobile number.</p>}
       </div>
       {formError && <Alert tone="error" testId="forgot-error">{formError}</Alert>}
       {stage === 'email' && (

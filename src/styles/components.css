@@ -1,4 +1,4 @@
-/* Bank of Bugs — component styles. Every value comes from tokens.css. */
+/* Bug Syndicate — component styles. Every value comes from tokens.css. */
 
 .bob-root, .bob-root * { box-sizing: border-box; }
 .bob-num { font-variant-numeric: tabular-nums; }

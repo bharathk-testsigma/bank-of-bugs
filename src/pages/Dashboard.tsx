@@ -44,7 +44,7 @@ export function DashboardPage() {
 
   return (
     <div className="home">
-      {loc.state?.welcome && <Alert tone="success" title="Your account is open" testId="welcome-alert">Welcome to Bank of Bugs, {first}. Your checking account and debit card are ready.</Alert>}
+      {loc.state?.welcome && <Alert tone="success" title="Your account is open" testId="welcome-alert">Welcome to Bug Syndicate, {first}. Your checking account and debit card are ready.</Alert>}
       {error && <Alert tone="error" title="We couldn’t load your accounts" actions={[{ label: 'Try again', onClick: () => reload(), testId: 'dashboard-retry' }]} testId="dashboard-error">{error.message}</Alert>}
 
       <section className="home-head" aria-labelledby="total-label" data-testid="dashboard-hero">
@@ -141,7 +141,7 @@ export function DashboardPage() {
           </section>
         </aside>
       </div>
-      <p className="fineprint"><span className="declare__k">Contains:</span> simulated money only. <span className="declare__k">Free from:</span> real banks and real dollars. <span className="text-2">(Want a clean slate? <Link to="/playground" data-testid="dashboard-playground-link">Reset everything in the playground</Link>.)</span></p>
+      <p className="fineprint">Bug Syndicate is a simulated bank for testing. No real money moves. Need a clean slate? <Link to="/playground" data-testid="dashboard-playground-link">Reset everything in the playground</Link>.</p>
     </div>
   );
 }

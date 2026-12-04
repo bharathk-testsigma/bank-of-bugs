@@ -87,7 +87,7 @@ export function AppShell() {
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <header className="bar">
         <div className="bar__in">
-          <Link to="/" className="bar__brand" data-testid="brand-home" aria-label="Bank of Bugs home"><LogoMark size={30} variant="light" /><Wordmark size={17} variant="light" /></Link>
+          <Link to="/" className="bar__brand" data-testid="brand-home" aria-label="Bug Syndicate home"><LogoMark size={30} variant="light" /><Wordmark size={17} variant="light" /></Link>
           <nav aria-label="Primary" className="bar__nav">
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="bar__link" data-testid={`nav-${n.id}`}>{n.label}</NavLink>)}
           </nav>

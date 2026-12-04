@@ -5,7 +5,7 @@ const WAYS = {
   light: { fill: '#B8860B', rim: '#8A6508', dollar: '#14213D', ant: '#14213D', head: '#8A6508' },
 };
 
-export function LogoMark({ size = 32, variant = 'navy', title = 'Bank of Bugs' }: { size?: number; variant?: 'navy' | 'light'; title?: string }) {
+export function LogoMark({ size = 32, variant = 'navy', title = 'Bug Syndicate' }: { size?: number; variant?: 'navy' | 'light'; title?: string }) {
   const w = WAYS[variant];
   const small = size <= 24;
   return (
@@ -25,7 +25,7 @@ export function LogoMark({ size = 32, variant = 'navy', title = 'Bank of Bugs' }
 export function Wordmark({ variant = 'navy', size = 18 }: { variant?: 'navy' | 'light'; size?: number }) {
   return (
     <span style={{ fontWeight: 700, fontSize: size, whiteSpace: 'nowrap', color: variant === 'navy' ? '#FFFFFF' : 'var(--text)' }}>
-      Bank of <span style={{ color: variant === 'navy' ? '#D9AE3A' : '#8A6508' }}>Bugs</span>
+      <span style={{ color: variant === 'navy' ? '#D9AE3A' : '#8A6508' }}>Bug</span> Syndicate
     </span>
   );
 }

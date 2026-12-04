@@ -31,7 +31,7 @@ export function splitError(e: unknown): { field?: string; message: string; code?
 }
 
 export function useDocumentTitle(title: string) {
-  useEffect(() => { document.title = title ? `${title} | Bank of Bugs` : 'Bank of Bugs'; }, [title]);
+  useEffect(() => { document.title = title ? `${title} | Bug Syndicate` : 'Bug Syndicate'; }, [title]);
 }
 
 export const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

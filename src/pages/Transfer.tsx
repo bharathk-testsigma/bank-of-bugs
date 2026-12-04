@@ -239,7 +239,7 @@ export function TransferPage() {
             <span className="check__box bob-num" data-testid="summary-amount">{usd(isNaN(amountCents) ? 0 : amountCents)}</span>
           </div>
           <div className="check__words"><span className="check__line" data-testid="summary-words">{amountInWords(isNaN(amountCents) ? 0 : amountCents)}</span></div>
-          <div className="check__memo"><span className="check__lbl">Memo</span><span className="check__line">{form.remarks || '\u00a0'}</span><span className="check__bank"><LogoMark size={22} />Bank of Bugs</span></div>
+          <div className="check__memo"><span className="check__lbl">Memo</span><span className="check__line">{form.remarks || '\u00a0'}</span><span className="check__bank"><LogoMark size={22} />Bug Syndicate</span></div>
           <div className="check__micr bob-num" aria-label="Routing and account">
             <span>{toType === 'recipient' && ben ? ben.routing : '112000134'}</span>
             <span>{toType === 'recipient' && ben ? maskAccount(ben.accountNumber) : (ownTargets.find((a) => a.id === form.toAccountId) ? maskAccount(ownTargets.find((a) => a.id === form.toAccountId)!.number) : '\u2014')}</span>

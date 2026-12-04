@@ -14,7 +14,7 @@ function CardVisual({ c, revealed }: { c: PublicCard; revealed?: { number: strin
   return (
     <div className={'pcard' + (c.kind === 'credit' ? ' pcard--credit' : '') + (c.status !== 'active' ? ' pcard--off' : '')}>
       <div className="row-between">
-        <div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 600, fontSize: 14 }}>Bank of Bugs</span></div>
+        <div className="row" style={{ gap: 8 }}><LogoMark size={28} /><span style={{ fontWeight: 600, fontSize: 14 }}>Bug Syndicate</span></div>
         {c.status !== 'active' ? <StatusBadge status={c.status} /> : <span style={{ fontSize: 13, color: '#CBD5E1', textTransform: 'capitalize' }}>{c.kind}</span>}
       </div>
       <div className="pcard__chip" aria-hidden="true" />

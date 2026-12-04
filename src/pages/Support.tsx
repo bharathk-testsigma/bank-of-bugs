@@ -149,7 +149,7 @@ export function TicketPage() {
         <div className="stack" role="log" aria-label="Conversation">
           {t.messages.map((m, i) => (
             <div key={i} className={'ticket-msg' + (m.from === 'user' ? ' ticket-msg--user' : '')} data-testid={`ticket-message-${i}`}>
-              <div className="small text-2" style={{ marginBottom: 4 }}>{m.from === 'user' ? 'You' : 'Bank of Bugs support'}, {relDay(m.at)}</div>
+              <div className="small text-2" style={{ marginBottom: 4 }}>{m.from === 'user' ? 'You' : 'Bug Syndicate support'}, {relDay(m.at)}</div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
             </div>
           ))}

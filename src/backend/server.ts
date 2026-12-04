@@ -1,4 +1,4 @@
-// Bank of Bugs — simulated banking API. Runs in a service worker (real /api HTTP calls) or in the page.
+// Bug Syndicate — simulated banking API. Runs in a service worker (real /api HTTP calls) or in the page.
 // Every rule and message here is part of the product spec: tests may assert these strings exactly.
 import type { Account, ApiRequest, ApiResponse, BillPayment, Card, Challenge, DB, Notification, PublicCard, PublicChallenge, PublicUser, Txn, User } from './types';
 import { BANKS, BILLERS, BOB_ROUTING, DEFAULT_CONFIG, billFor, createSeed } from './seed';
@@ -24,7 +24,7 @@ type Handler = (c: Ctx, params: Record<string, string>) => any;
 /* ------------------------------------------------------------------ helpers */
 
 function newId(db: DB, prefix: string) { db.seq += 1; return `${prefix}_${db.seq}`; }
-function newRef(db: DB) { db.seq += 1; return 'BOB' + (20_000_000 + db.seq); }
+function newRef(db: DB) { db.seq += 1; return 'BGS' + (20_000_000 + db.seq); }
 function token() { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); }
 
 export function publicUser(u: User): PublicUser { const { password, ...rest } = u; return { ...rest, ssn: '\u2022\u2022\u2022-\u2022\u2022-' + u.ssn.slice(-4) }; }
@@ -184,7 +184,7 @@ const login: Handler = (c) => {
 const loginVerify: Handler = (c) => {
   const p = useChallenge(c, str(c.req.body?.challengeId), 'login', c.req.body?.code);
   const u = c.db.users.find((x) => x.id === p.userId) as User;
-  notify(c.db, u.id, 'security', 'New sign-in', 'You signed in to Bank of Bugs. If this wasn’t you, change your password now.', c.now);
+  notify(c.db, u.id, 'security', 'New sign-in', 'You signed in to Bug Syndicate. If this wasn’t you, change your password now.', c.now);
   return startSession(c, u);
 };
 
@@ -228,13 +228,13 @@ const registerVerify: Handler = (c) => {
   };
   c.db.users.push(user);
   const number = '400210' + String(1_000_000 + (c.db.seq % 8_999_999)).slice(0, 7);
-  const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'checking', name: 'Checking', number, routing: BOB_ROUTING, branch: 'Bank of Bugs, Online', balance: 0, status: 'active', openedAt: c.now };
+  const acct: Account = { id: newId(c.db, 'acc'), userId: user.id, type: 'checking', name: 'Checking', number, routing: BOB_ROUTING, branch: 'Bug Syndicate, Online', balance: 0, status: 'active', openedAt: c.now };
   c.db.accounts.push(acct);
   let digits = '4111';
   for (let i = 0; i < 12; i++) digits += String((c.db.seq * (i + 7)) % 10);
   const exp = new Date(c.now + 5 * 365 * DAY);
   c.db.cards.push({ id: newId(c.db, 'card'), userId: user.id, accountId: acct.id, kind: 'debit', network: 'Visa', number: digits, cvv: String(100 + (c.db.seq % 900)), holder: user.name.toUpperCase(), expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}`, status: 'active', limits: { daily: r(3000), atm: r(500), online: true, international: false, contactless: true } });
-  notify(c.db, user.id, 'info', 'Welcome to Bank of Bugs', 'Your checking account is ready. Add money or a recipient to get started.', c.now);
+  notify(c.db, user.id, 'info', 'Welcome to Bug Syndicate', 'Your checking account is ready. Add money or a recipient to get started.', c.now);
   return startSession(c, user);
 };
 
@@ -456,7 +456,7 @@ function validateTransfer(c: Ctx, b: any) {
 
 const prepareTransfer: Handler = (c) => {
   const v = validateTransfer(c, c.req.body || {});
-  const toLabel = v.to.kind === 'own' ? { name: v.to.account.name, detail: maskAccount(v.to.account.number), bank: 'Bank of Bugs' } : { name: v.to.recipient.name, detail: maskAccount(v.to.recipient.accountNumber), bank: v.to.recipient.bank };
+  const toLabel = v.to.kind === 'own' ? { name: v.to.account.name, detail: maskAccount(v.to.account.number), bank: 'Bug Syndicate' } : { name: v.to.recipient.name, detail: maskAccount(v.to.recipient.accountNumber), bank: v.to.recipient.bank };
   const review = { amount: v.amount, fee: 0, from: { id: v.from.id, name: v.from.name, number: maskAccount(v.from.number), balance: v.from.balance }, to: toLabel, remarks: v.remarks, mode: v.to.kind === 'own' ? 'Instant, between your accounts' : v.mode === 'ACH' ? 'Standard ACH, 1 to 3 business days' : 'Instant, arrives in seconds' };
   const ch = createChallenge(c, 'transfer', v.u.id, { ...c.req.body, confirmDuplicate: true }, maskPhone(v.u.phone), v.to.kind !== 'own');
   return { review, challenge: publicChallenge(ch), otpRequired: ch.requiresOtp };

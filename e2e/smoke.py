@@ -1,4 +1,4 @@
-"""End-to-end smoke tests for Bank of Bugs. Run against a served build:
+"""End-to-end smoke tests for Bug Syndicate. Run against a served build:
    npx vite preview --port 4173 &  python3 e2e/smoke.py http://localhost:4173/
 """
 import sys, time, re
@@ -31,7 +31,7 @@ def pick(page, testid, text):
 def otp(page, prefix, code='123456'):
     tid(page, f'{prefix}-0').fill(code)
 
-def login(page, email='avery@bankofbugs.test', pw='Test@1234'):
+def login(page, email='avery@bugsyndicate.test', pw='Test@1234'):
     page.goto(BASE + '#/login')
     tid(page, 'login-email-input').fill(email)
     tid(page, 'login-password-input').fill(pw)
@@ -56,7 +56,7 @@ def t_login_empty(page):
 @step('wrong password shows attempts left')
 def t_wrong_pw(page):
     page.goto(BASE + '#/login')
-    tid(page, 'login-email-input').fill('owen@bankofbugs.test')
+    tid(page, 'login-email-input').fill('owen@bugsyndicate.test')
     tid(page, 'login-password-input').fill('Wrong@123')
     tid(page, 'login-submit').click()
     expect(tid(page, 'login-error')).to_contain_text('2 attempts left')
@@ -64,7 +64,7 @@ def t_wrong_pw(page):
 @step('locked user cannot sign in')
 def t_locked(page):
     page.goto(BASE + '#/login')
-    tid(page, 'login-email-input').fill('leo@bankofbugs.test')
+    tid(page, 'login-email-input').fill('leo@bugsyndicate.test')
     tid(page, 'login-password-input').fill('Test@1234')
     tid(page, 'login-submit').click()
     expect(tid(page, 'login-error')).to_contain_text('locked')
@@ -72,7 +72,7 @@ def t_locked(page):
 @step('wrong then right OTP signs in')
 def t_login(page):
     page.goto(BASE + '#/login')
-    tid(page, 'login-email-input').fill('avery@bankofbugs.test')
+    tid(page, 'login-email-input').fill('avery@bugsyndicate.test')
     tid(page, 'login-password-input').fill('Test@1234')
     tid(page, 'login-submit').click()
     otp(page, 'login-otp', '111111')
@@ -93,7 +93,7 @@ def t_transfer(page):
     tid(page, 'review-confirm').click()
     otp(page, 'transfer-otp')
     expect(tid(page, 'transfer-result-title')).to_have_text('Money sent', timeout=8000)
-    expect(tid(page, 'transfer-result-ref')).to_contain_text('BOB')
+    expect(tid(page, 'transfer-result-ref')).to_contain_text('BGS')
     page.screenshot(path=SHOTS + 'transfer-success.png', full_page=True)
 
 @step('duplicate transfer warning')
@@ -152,7 +152,7 @@ def t_txns(page):
     tid(page, 'txn-table-sort-amount').click()
     page.locator('[data-testid^="txn-table-row-"]').first.click()
     expect(tid(page, 'txn-drawer')).to_be_visible()
-    expect(tid(page, 'txn-detail-ref')).to_contain_text('BOB')
+    expect(tid(page, 'txn-detail-ref')).to_contain_text('BGS')
     page.screenshot(path=SHOTS + 'transactions.png', full_page=True)
     page.keyboard.press('Escape')
     expect(tid(page, 'txn-drawer')).to_be_hidden()
@@ -257,7 +257,7 @@ def t_register(page):
     tid(page, 'register-dob-input').fill('1995-05-05')
     tid(page, 'register-ssn-input').fill('123-45-6789')
     tid(page, 'register-continue').click()
-    tid(page, 'register-email-input').fill('avery@bankofbugs.test')
+    tid(page, 'register-email-input').fill('avery@bugsyndicate.test')
     tid(page, 'register-phone-input').fill('4155550100')
     tid(page, 'register-continue').click()
     expect(tid(page, 'register-email-error')).to_contain_text('already exists')
@@ -307,7 +307,7 @@ with sync_playwright() as p:
     t_transfer(page); t_dup(page); t_limits(page); t_fail(page); t_own(page)
     t_txns(page); t_ben(page); t_cards(page); t_bills(page); t_statements(page); t_support(page)
     t_network(page); t_session(page)
-    login(page, 'nina@bankofbugs.test')
+    login(page, 'nina@bugsyndicate.test')
     page.goto(BASE + '#/'); page.screenshot(path=SHOTS + 'nisha-empty.png', full_page=True)
     page.goto(BASE + '#/playground'); tid(page, 'pg-reset').click(); tid(page, 'pg-reset-confirm').click(); time.sleep(1)
     t_register(page); t_mobile(page); t_dark(page)

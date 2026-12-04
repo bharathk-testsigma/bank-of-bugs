@@ -21,18 +21,18 @@ async function loginAs(email: string) {
 (async () => {
   await call('POST', '/playground/reset');
   // --- auth
-  let r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'nope' });
+  let r = await call('POST', '/auth/login', { email: 'avery@bugsyndicate.test', password: 'nope' });
   check('wrong password 401', r.status === 401 && r.error.message.includes('2 attempts left'), r);
-  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'nope' });
+  r = await call('POST', '/auth/login', { email: 'avery@bugsyndicate.test', password: 'nope' });
   check('wrong password 1 left', r.error.message.includes('1 attempt left'), r);
-  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'nope' });
+  r = await call('POST', '/auth/login', { email: 'avery@bugsyndicate.test', password: 'nope' });
   check('third wrong locks', r.status === 423, r);
-  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'Test@1234' });
+  r = await call('POST', '/auth/login', { email: 'avery@bugsyndicate.test', password: 'Test@1234' });
   check('locked even with right password', r.status === 423, r);
   await call('POST', '/playground/lock', { userId: 'u_avery', locked: false });
-  r = await call('POST', '/auth/login', { email: 'leo@bankofbugs.test', password: 'Test@1234' });
+  r = await call('POST', '/auth/login', { email: 'leo@bugsyndicate.test', password: 'Test@1234' });
   check('leo locked', r.status === 423 && r.error.message.includes('Contact support'), r);
-  r = await call('POST', '/auth/login', { email: 'avery@bankofbugs.test', password: 'Test@1234' });
+  r = await call('POST', '/auth/login', { email: 'avery@bugsyndicate.test', password: 'Test@1234' });
   check('login needs otp', r.data?.otpRequired === true, r);
   const ch = r.data.challenge.id;
   r = await call('POST', '/auth/login/verify', { challengeId: ch, code: '111111' });
@@ -148,7 +148,7 @@ async function loginAs(email: string) {
   await call('POST', '/playground/expire-session');
   r = await call('GET', '/me');
   check('session expired', r.status === 401 && r.error.code === 'SESSION_EXPIRED', r);
-  await loginAs('avery@bankofbugs.test');
+  await loginAs('avery@bugsyndicate.test');
   await call('PUT', '/playground/config', { failNextCalls: 1 });
   r = await call('GET', '/me');
   check('network failure', r.network === true, r);
@@ -158,7 +158,7 @@ async function loginAs(email: string) {
   token = null;
   r = await call('POST', '/auth/register', { name: 'New Tester', dob: '2015-01-01', ssn: '123-45-6789', email: 'new@x.test', phone: '4155550100', password: 'Good@1234', acceptTerms: true });
   check('underage', r.error?.code === 'UNDERAGE', r);
-  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', ssn: '123-45-6789', email: 'avery@bankofbugs.test', phone: '4155550100', password: 'Good@1234', acceptTerms: true });
+  r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', ssn: '123-45-6789', email: 'avery@bugsyndicate.test', phone: '4155550100', password: 'Good@1234', acceptTerms: true });
   check('email taken', r.error?.code === 'EMAIL_TAKEN', r);
   r = await call('POST', '/auth/register', { name: 'New Tester', dob: '1990-01-01', ssn: '123-45-6789', email: 'new@x.test', phone: '4155550100', password: 'Good@1234', confirmPassword: 'Good@1234', acceptTerms: true });
   r = await call('POST', '/auth/register/verify', { challengeId: r.data.challenge.id, code: '123456' });
@@ -167,7 +167,7 @@ async function loginAs(email: string) {
   token = null;
   r = await call('POST', '/auth/forgot', { email: 'nobody@x.test' });
   check('forgot unknown', r.error?.code === 'EMAIL_NOT_FOUND', r);
-  r = await call('POST', '/auth/forgot', { email: 'nina@bankofbugs.test' });
+  r = await call('POST', '/auth/forgot', { email: 'nina@bugsyndicate.test' });
   r = await call('POST', '/auth/forgot/verify', { challengeId: r.data.challenge.id, code: '123456' });
   const rt = r.data.resetToken;
   r = await call('POST', '/auth/reset', { resetToken: rt, password: 'Test@1234' });
@@ -176,13 +176,13 @@ async function loginAs(email: string) {
   check('reset ok', r.data?.ok === true, r);
   // --- seeded users sanity
   await call('POST', '/playground/reset');
-  await loginAs('paige@bankofbugs.test');
+  await loginAs('paige@bugsyndicate.test');
   r = await call('GET', '/transactions', undefined, { pageSize: '10' });
   check('priya 500+', r.data.total >= 500, r.data?.total);
-  await loginAs('nina@bankofbugs.test');
+  await loginAs('nina@bugsyndicate.test');
   r = await call('GET', '/transactions');
   check('nisha empty', r.data.total === 0, r.data?.total);
-  await loginAs('owen@bankofbugs.test');
+  await loginAs('owen@bugsyndicate.test');
   r = await call('GET', '/transactions', undefined, { status: 'reversed' });
   check('omar reversed', r.data.total >= 1, r.data?.total);
   console.log(`\n${passes} passed, ${failures} failed`);

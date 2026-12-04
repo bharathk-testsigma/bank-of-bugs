@@ -25,7 +25,7 @@ export function textPdf(lines: string[], opts: { title?: string; fontSize?: numb
       const text = bold ? l.slice(2) : l;
       stream += `${bold ? `/F2 ${fs} Tf` : `/F1 ${fs} Tf`} (${esc(text)}) Tj T*\n`;
     });
-    stream += `ET\nBT /F1 7 Tf 40 24 Td (${esc(`${opts.title || 'Bank of Bugs'}  -  page ${pi + 1} of ${pages.length}  -  simulated bank for testing`)}) Tj ET`;
+    stream += `ET\nBT /F1 7 Tf 40 24 Td (${esc(`${opts.title || 'Bug Syndicate'}  -  page ${pi + 1} of ${pages.length}  -  simulated bank for testing`)}) Tj ET`;
     const contentId = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
     pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R /F2 ${boldId} 0 R >> >> >>`));
   });

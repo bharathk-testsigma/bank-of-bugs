@@ -1,6 +1,6 @@
-# Bank of Bugs
+# Bug Syndicate
 
-**Every transaction has a test.** Bank of Bugs is a fully working, fully simulated digital bank built to evaluate web-app testing platforms and AI testing agents (Testsigma, Momentic, KaneAI and others). Every flow is real, every rule is enforced, and every failure is reachable on purpose. No real money and no real bank are involved.
+**Every transaction has a test.** Bug Syndicate is a fully working, fully simulated digital bank built to evaluate web-app testing platforms and AI testing agents (Testsigma, Momentic, KaneAI and others). Every flow is real, every rule is enforced, and every failure is reachable on purpose. No real money and no real bank are involved.
 
 ## What's inside
 
@@ -27,11 +27,11 @@ Password for everyone: `Test@1234`. OTP: `123456`.
 
 | Email | Profile |
 | --- | --- |
-| `avery@bankofbugs.test` | Avery Johnson, everyday customer: checking and savings, paychecks and rent, 3 verified recipients, Visa debit and Mastercard credit |
-| `nina@bankofbugs.test` | Brand new: zero balance, no history, every empty state |
-| `paige@bankofbugs.test` | Power user: 540+ transactions, scheduled bills, an expired card, $25,000 / $50,000 limits |
-| `owen@bankofbugs.test` | Low balance ($84.75), failed and reversed transactions, frozen card, unverified recipient |
-| `leo@bankofbugs.test` | Locked account |
+| `avery@bugsyndicate.test` | Avery Johnson, everyday customer: checking and savings, paychecks and rent, 3 verified recipients, Visa debit and Mastercard credit |
+| `nina@bugsyndicate.test` | Brand new: zero balance, no history, every empty state |
+| `paige@bugsyndicate.test` | Power user: 540+ transactions, scheduled bills, an expired card, $25,000 / $50,000 limits |
+| `owen@bugsyndicate.test` | Low balance ($84.75), failed and reversed transactions, frozen card, unverified recipient |
+| `leo@bugsyndicate.test` | Locked account |
 
 ## Magic values (stable forever)
 
@@ -50,7 +50,7 @@ Password for everyone: `Test@1234`. OTP: `123456`.
 | Search `zzz` | No results |
 | 3 wrong passwords | Locked for 15 minutes |
 
-Limits: $5,000 per transfer, $10,000 per day, $1,000 to an unverified recipient. Routing numbers are 9-digit ABA numbers with a valid checksum; Bank of Bugs is `112000134`. Sessions expire after 10 idle minutes (configurable in the playground).
+Limits: $5,000 per transfer, $10,000 per day, $1,000 to an unverified recipient. Routing numbers are 9-digit ABA numbers with a valid checksum; Bug Syndicate is `112000134`. Sessions expire after 10 idle minutes (configurable in the playground).
 
 ## Test-friendly by design
 
@@ -97,4 +97,4 @@ Tip for Netlify's free plan: production deploys cost credits, branch and preview
 
 ## Design system
 
-Brand: the Dollar Beetle logo (gold, logo-only), navy and blue interface colours, Plus Jakarta Sans. Tokens are in `src/styles/tokens.css`, generated from the Bank of Bugs design system.
+Brand: the Dollar Beetle logo (gold, logo-only), navy and blue interface colours, Plus Jakarta Sans. Tokens are in `src/styles/tokens.css`, generated from the Bug Syndicate design system.

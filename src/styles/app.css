@@ -1,4 +1,4 @@
-/* Bank of Bugs — app layout and pieces not in the component library. Tokens only. */
+/* Bug Syndicate — app layout and pieces not in the component library. Tokens only. */
 
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 15px; line-height: 22px; -webkit-font-smoothing: antialiased; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -673,3 +673,30 @@ a:hover { text-decoration-thickness: 2.5px; }
   .bottom-nav a[aria-current="page"] { background: var(--sun); color: #0E1B33; border-radius: 14px; }
 }
 .nav-item[aria-current="page"] { background: var(--sun); color: #0E1B33; border-radius: 999px; }
+
+/* ===== Bug Syndicate palette: navy ink on check paper, banknote green; Arcus structure kept, its font and lowercase dropped ===== */
+:root, [data-theme="light"] {
+  --cream: #F2F5F1; --band: #D8EEDF; --sun: #7FE0A8; --mint: #46D68F; --coral: #FF8F7A; --amber: #FFD36B; --sky: #C7DAFF;
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+[data-theme="dark"] { --cream: #0C1424; --band: #12291F; --sun: #5ED69A; --primary: #5ED69A; --primary-hover: #7FE0A8; }
+.page-title, .home-head__label, .sheet__head h2, .side__head h2, .bob-card__title, .shelf__intro h2, .pack__name, .quiet-empty h3, .acct-row h2, .auth__title {
+  text-transform: none; font-family: var(--font-sans); font-weight: 800; letter-spacing: -.025em;
+}
+.page-title { font-size: 38px; line-height: 44px; letter-spacing: -.03em; }
+.fig { font-family: var(--font-sans); font-weight: 800; letter-spacing: -.035em; }
+.bob-badge.tone-warning, .tag--sun { background: var(--amber); }
+.spend__fill { background: var(--mint); }
+.pack--savings { background: #FFD3A6; }
+.home-head__label { font-size: 15px; font-weight: 700; color: #2E4A3A; }
+[data-theme="dark"] .home-head__label { color: var(--text-2); }
+.page-sub { color: #3B4F45; }
+
+.pack { border-radius: 18px; padding-top: 20px; }
+.pack__brand { margin-top: 0; }
+.pack__label { margin: auto 0 0; display: flex; flex-direction: column; gap: 0; padding: 0; }
+.pack__label > div { padding: 8px 12px; }
+.pack__label > div + div { border-top: 1px solid #0E1B33; }
+.pack__label dt { font-weight: 800; font-size: 12px; line-height: 16px; }
+.pack__label dd { margin: 1px 0 0; font-size: 13px; line-height: 18px; }
+.fineprint { color: var(--text-2); }

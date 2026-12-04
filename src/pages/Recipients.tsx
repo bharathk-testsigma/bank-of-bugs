@@ -117,7 +117,7 @@ export function RecipientsPage() {
           <TextInput label="Account holder&rsquo;s name" value={form.name} onChange={set('name')} error={errors.name} testId="recipient-name" required />
           <TextInput label="Account number" inputMode="numeric" value={form.accountNumber} onChange={set('accountNumber')} error={errors.accountNumber} testId="recipient-account" required autoComplete="off" />
           <TextInput label="Confirm account number" inputMode="numeric" value={form.confirmAccountNumber} onChange={set('confirmAccountNumber')} error={errors.confirmAccountNumber} testId="recipient-confirm-account" required autoComplete="off" onPaste={(e) => e.preventDefault()} hint="Type it again. Pasting is turned off to avoid mistakes." />
-          <TextInput label="Routing number" inputMode="numeric" value={form.routing} onChange={set('routing')} onBlur={lookupRouting} error={errors.routing} success={bank} maxLength={9} hint="9 digits, on the bottom left of a check. Bank of Bugs is 112000134." testId="recipient-routing" required />
+          <TextInput label="Routing number" inputMode="numeric" value={form.routing} onChange={set('routing')} onBlur={lookupRouting} error={errors.routing} success={bank} maxLength={9} hint="9 digits, on the bottom left of a check. Bug Syndicate is 112000134." testId="recipient-routing" required />
           <TextInput label="Nickname (optional)" value={form.nickname} onChange={set('nickname')} error={errors.nickname} maxLength={20} testId="recipient-nickname" />
         </form>
       </Drawer>

@@ -1,4 +1,4 @@
-// Bank of Bugs — data model shared by the simulated backend and the app.
+// Bug Syndicate — data model shared by the simulated backend and the app.
 // All money is stored in cents (integers) to avoid floating-point errors.
 
 export type TxnStatus = 'success' | 'pending' | 'failed' | 'reversed';

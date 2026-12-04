@@ -1,7 +1,7 @@
 // Deterministic seed data. Same input, same bank, every time: tests can hard-code these values.
 import type { Account, Recipient, BillPayment, Biller, Card, DB, Notification, Ticket, Txn, User, UserBiller, PlaygroundConfig } from './types';
 
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 /** Every seeded record is dated relative to this fixed moment: Dec 1, 2026, 10:00 a.m. Eastern. */
 export const SEED_NOW = Date.UTC(2026, 11, 1, 15, 0, 0);
 const DAY = 86_400_000;
@@ -29,7 +29,7 @@ function mulberry32(seed: number) {
 
 /** Fictional banks keyed by their (checksum-valid) ABA routing numbers. */
 export const BANKS: Record<string, string> = {
-  '112000134': 'Bank of Bugs',
+  '112000134': 'Bug Syndicate',
   '221000423': 'Null Pointer Bank',
   '031000778': 'Heisenbug Credit Union',
   '071000880': 'Flaky Federal Bank',
@@ -75,27 +75,27 @@ interface Ctx { db: DB; user: User; accounts: Account[]; rng: () => number; ref:
 
 const PROFILES: Profile[] = [
   {
-    user: { id: 'u_avery', email: 'avery@bankofbugs.test', name: 'Avery Johnson', phone: '4155550142', dob: '1991-04-12', ssn: '123-45-6789', address: '1428 Elm Street, Apt 3B, San Francisco, CA 94110' },
+    user: { id: 'u_avery', email: 'avery@bugsyndicate.test', name: 'Avery Johnson', phone: '4155550142', dob: '1991-04-12', ssn: '123-45-6789', address: '1428 Elm Street, Apt 3B, San Francisco, CA 94110' },
     accounts: [{ type: 'checking', balance: r(6850), number: '4002100004217' }, { type: 'savings', balance: r(24500), number: '4002200008830' }],
     txns: 140, days: 180, salary: ['Payroll, Acme Labs', 5850], seed: 11,
   },
   {
-    user: { id: 'u_nina', email: 'nina@bankofbugs.test', name: 'Nina Brooks', phone: '5125550188', dob: '2001-09-23', ssn: '234-56-7890', address: '77 Lakeview Drive, Austin, TX 78701' },
+    user: { id: 'u_nina', email: 'nina@bugsyndicate.test', name: 'Nina Brooks', phone: '5125550188', dob: '2001-09-23', ssn: '234-56-7890', address: '77 Lakeview Drive, Austin, TX 78701' },
     accounts: [{ type: 'checking', balance: 0, number: '4002100006104' }],
     txns: 0, days: 0, seed: 22,
   },
   {
-    user: { id: 'u_leo', email: 'leo@bankofbugs.test', name: 'Leo Martinez', phone: '3055550199', dob: '1987-02-03', ssn: '345-67-8901', address: '33 Ocean Avenue, Miami, FL 33139', lockedUntil: Date.UTC(2100, 0, 1), failedLogins: 3 },
+    user: { id: 'u_leo', email: 'leo@bugsyndicate.test', name: 'Leo Martinez', phone: '3055550199', dob: '1987-02-03', ssn: '345-67-8901', address: '33 Ocean Avenue, Miami, FL 33139', lockedUntil: Date.UTC(2100, 0, 1), failedLogins: 3 },
     accounts: [{ type: 'checking', balance: r(3200), number: '4002100007751' }],
     txns: 30, days: 60, salary: ['Payroll, Coastline Hotels', 3400], seed: 33,
   },
   {
-    user: { id: 'u_paige', email: 'paige@bankofbugs.test', name: 'Paige Sullivan', phone: '2125550123', dob: '1984-11-30', ssn: '456-78-9012', address: '501 West 72nd Street, Apt 12A, New York, NY 10023', dailyLimit: r(50000), perTxnLimit: r(25000) },
+    user: { id: 'u_paige', email: 'paige@bugsyndicate.test', name: 'Paige Sullivan', phone: '2125550123', dob: '1984-11-30', ssn: '456-78-9012', address: '501 West 72nd Street, Apt 12A, New York, NY 10023', dailyLimit: r(50000), perTxnLimit: r(25000) },
     accounts: [{ type: 'checking', balance: r(48200), number: '4002100009902' }, { type: 'savings', balance: r(132500), number: '4002200003318' }],
     txns: 540, days: 365, salary: ['Payroll, Northstar Capital', 14200], seed: 44,
   },
   {
-    user: { id: 'u_owen', email: 'owen@bankofbugs.test', name: 'Owen Carter', phone: '3125550177', dob: '1996-06-18', ssn: '567-89-0123', address: '18 Market Lane, Chicago, IL 60607' },
+    user: { id: 'u_owen', email: 'owen@bugsyndicate.test', name: 'Owen Carter', phone: '3125550177', dob: '1996-06-18', ssn: '567-89-0123', address: '18 Market Lane, Chicago, IL 60607' },
     accounts: [{ type: 'checking', balance: r(84.75), number: '4002100003366' }],
     txns: 40, days: 90, seed: 55,
   },
@@ -108,7 +108,7 @@ export function createSeed(): DB {
     config: { ...DEFAULT_CONFIG }, log: [],
   };
   let refSeq = 10_000_000;
-  const ref = () => 'BOB' + (refSeq++);
+  const ref = () => 'BGS' + (refSeq++);
   const idSeq: Record<string, number> = {};
   const id = (p: string) => { idSeq[p] = (idSeq[p] || 0) + 1; return `${p}_${String(idSeq[p]).padStart(3, '0')}`; };
 
@@ -123,7 +123,7 @@ export function createSeed(): DB {
     db.users.push(user);
     const accounts: Account[] = p.accounts.map((a) => ({
       id: id('acc'), userId: user.id, type: a.type, name: a.type === 'savings' ? 'Savings' : 'Checking',
-      number: a.number, routing: BOB_ROUTING, branch: 'Bank of Bugs, ' + user.address.split(',').slice(-2).join(',').trim().replace(/\s\d{5}$/, ''),
+      number: a.number, routing: BOB_ROUTING, branch: 'Bug Syndicate, ' + user.address.split(',').slice(-2).join(',').trim().replace(/\s\d{5}$/, ''),
       balance: a.balance, status: 'active', openedAt: user.createdAt,
     }));
     db.accounts.push(...accounts);
@@ -265,7 +265,7 @@ function seedBills({ db, user, accounts, id }: Ctx) {
 function seedNotifications({ db, user, id }: Ctx) {
   const n = (kind: Notification['kind'], title: string, body: string, daysAgo: number, read: boolean) =>
     db.notifications.push({ id: id('ntf'), userId: user.id, kind, title, body, createdAt: SEED_NOW - daysAgo * DAY, read });
-  if (user.id === 'u_nina') { n('info', 'Welcome to Bank of Bugs', 'Your checking account is ready. Add money or a recipient to get started.', 0.1, false); return; }
+  if (user.id === 'u_nina') { n('info', 'Welcome to Bug Syndicate', 'Your checking account is ready. Add money or a recipient to get started.', 0.1, false); return; }
   n('security', 'New sign-in on Chrome, Windows', 'If this wasn’t you, change your password now.', 0.3, false);
   n('transaction', 'Paycheck deposited', 'Your direct deposit has arrived in your checking account.', 0.6, false);
   n('bill', 'Electricity bill due soon', 'Your Volt Power Company bill is due in 5 days.', 2, true);

@@ -1,4 +1,4 @@
-// Bank of Bugs design-system components in React. Markup and classes match the design system bundle,
+// Bug Syndicate design-system components in React. Markup and classes match the design system bundle,
 // and every interactive element takes a testId (data-testid) following <flow>-<element>.
 import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
