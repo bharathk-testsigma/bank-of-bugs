@@ -22,11 +22,28 @@ def step(name):
 
 def tid(page, t): return page.get_by_test_id(t)
 
+def choose(page, testid, text=None, value=None, index=None):
+    """Pick from a themed select: open the trigger (<base>-input), click an option in <base>-listbox."""
+    tid(page, testid).click()
+    lb = tid(page, testid[:-len('-input')] + '-listbox')
+    expect(lb).to_be_visible(timeout=8000)
+    if value is not None:
+        opt = lb.locator(f'[role="option"][data-testid$="-option-{value}"]')
+    elif text is not None:
+        opt = lb.get_by_role('option', name=text)
+    else:
+        opt = lb.locator('[role="option"]:not([aria-disabled="true"])').nth(index)
+    expect(opt).to_have_count(1, timeout=8000)
+    opt.click()
+    expect(lb).to_have_count(0)
+
 def pick(page, testid, text):
-    sel = tid(page, testid)
-    expect(sel.locator('option', has_text=text)).to_have_count(1, timeout=8000)
-    value = sel.locator('option', has_text=text).get_attribute('value')
-    sel.select_option(value)
+    tid(page, testid).click()
+    lb = tid(page, testid[:-len('-input')] + '-listbox')
+    opt = lb.locator('[role="option"]', has_text=text)
+    expect(opt).to_have_count(1, timeout=8000)
+    opt.click()
+    expect(lb).to_have_count(0)
 
 def otp(page, prefix, code='123456'):
     tid(page, f'{prefix}-0').fill(code)
@@ -131,7 +148,7 @@ def t_fail(page):
 def t_own(page):
     page.goto(BASE + '#/transfer'); page.reload()
     tid(page, 'transfer-to-type-own').check()
-    tid(page, 'transfer-to-account-input').select_option(index=1)
+    choose(page, 'transfer-to-account-input', index=0)
     tid(page, 'transfer-amount-input').fill('100')
     tid(page, 'transfer-continue').click()
     tid(page, 'review-confirm').click()
@@ -144,7 +161,7 @@ def t_txns(page):
     tid(page, 'txn-search-input').fill('zzz')
     expect(tid(page, 'txn-no-results')).to_be_visible(timeout=8000)
     tid(page, 'txn-empty-clear').click()
-    tid(page, 'txn-filter-status-input').select_option('failed')
+    choose(page, 'txn-filter-status-input', value='failed')
     expect(page.locator('[data-testid^="txn-row-"][data-testid$="-status"]').first).to_have_attribute('data-status', 'failed', timeout=8000)
     tid(page, 'txn-clear-filters').click()
     tid(page, 'txn-pager-next').click()
@@ -221,7 +238,7 @@ def t_support(page):
     tid(page, 'ticket-submit').click()
     expect(tid(page, 'ticket-subject-error')).to_be_visible()
     tid(page, 'ticket-subject-input').fill('Card not working')
-    tid(page, 'ticket-category-input').select_option('Cards')
+    choose(page, 'ticket-category-input', value='Cards')
     tid(page, 'ticket-message-input').fill('My card was declined at a shop today.')
     tid(page, 'ticket-submit').click()
     expect(tid(page, 'ticket-message-1')).to_contain_text('received your request', timeout=8000)
@@ -232,7 +249,7 @@ def t_support(page):
 @step('network failure shows error and recovers')
 def t_network(page):
     page.goto(BASE + '#/playground')
-    tid(page, 'pg-fail-next-input').select_option('1')
+    choose(page, 'pg-fail-next-input', value='1')
     time.sleep(0.5)
     page.goto(BASE + '#/accounts')
     expect(tid(page, 'accounts-error')).to_contain_text('couldn’t reach the bank', timeout=8000)

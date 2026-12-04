@@ -779,3 +779,32 @@ body.pg-dark { --ink: #E7ECF5; --hard: 4px 4px 0 #000; --hard-sm: 3px 3px 0 #000
 .offline h1 { font: 800 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .check__box { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .check-facts dd { overflow-wrap: anywhere; }
+
+/* ---------- Themed select (button + listbox) ---------- */
+.bob-select { display: flex; align-items: center; text-align: left; padding-right: 44px; cursor: pointer; }
+.bob-select__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bob-select--empty .bob-select__value { color: var(--text-2); }
+.bob-select.is-open { box-shadow: var(--hard-sm, 3px 3px 0 var(--ink)); }
+.bob-select.is-open + .bob-select-chev { transform: rotate(180deg); }
+.bob-select-chev { color: var(--ink); transition: transform 150ms ease; }
+.bob-select:disabled + .bob-select-chev { color: var(--disabled-text); }
+.bob-listbox {
+  position: fixed; z-index: 1000; margin: 0; padding: 6px; list-style: none; overflow-y: auto;
+  background: var(--surface); border: 2px solid var(--ink); border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--ink); font: 500 15px/22px var(--font-sans); color: var(--text);
+  animation: bob-listbox-in 120ms ease-out;
+}
+.bob-listbox--up { transform: translateY(-100%); animation-name: bob-listbox-in-up; }
+.bob-listbox__opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 42px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+}
+.bob-listbox__opt > span { min-width: 0; }
+.bob-listbox__opt + .bob-listbox__opt { margin-top: 2px; }
+.bob-listbox__opt.is-active { background: var(--band); }
+.bob-listbox__opt.is-selected { font-weight: 700; }
+.bob-listbox__opt.is-selected svg { color: var(--success-text, #0B7A4B); flex: none; }
+.bob-listbox__opt.is-disabled { color: var(--text-2); opacity: .55; cursor: not-allowed; }
+@keyframes bob-listbox-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes bob-listbox-in-up { from { opacity: 0; transform: translateY(calc(-100% + 4px)); } to { opacity: 1; transform: translateY(-100%); } }
+@media (prefers-reduced-motion: reduce) { .bob-listbox, .bob-select-chev { animation: none; transition: none; } }

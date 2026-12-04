@@ -133,19 +133,167 @@ export function PasswordInput({ showStrength, testId, ...rest }: InputProps & { 
   );
 }
 
-type SelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> & FieldBits & { options: { value: string; label: string; disabled?: boolean }[]; placeholder?: string };
-export function Select({ label, hint, error, success, required, testId, options, placeholder, id, ...rest }: SelectProps) {
+type SelectOption = { value: string; label: string; disabled?: boolean };
+type SelectProps = FieldBits & {
+  options: SelectOption[];
+  placeholder?: string;
+  id?: string;
+  name?: string;
+  value?: string | number;
+  disabled?: boolean;
+  onChange?: (e: { target: { value: string; name?: string } }) => void;
+  onBlur?: () => void;
+};
+/** Themed single-select (button + listbox). Keyboard: arrows, Home/End, Enter/Space, Escape, Tab, type to jump.
+ *  Test ids: <testId>-input (the trigger, carries data-value), <testId>-listbox, <testId>-option-<value>. */
+export function Select({ label, hint, error, success, required, testId, options, placeholder, id, name, value, disabled, onChange, onBlur }: SelectProps) {
   const auto = useId();
   const fid = id || auto;
+  const listId = fid + '-listbox';
+  const current = value === undefined || value === null ? '' : String(value);
+  const selected = options.find((o) => o.value === current);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean; maxH: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const typed = useRef({ text: '', at: 0 });
+
+  const enabledIdx = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0);
+  const place = useCallback(() => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    const below = window.innerHeight - r.bottom - 12;
+    const above = r.top - 12;
+    const want = Math.min(300, options.length * 44 + 16);
+    const up = below < Math.min(want, 200) && above > below;
+    setPos({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: r.width, up, maxH: Math.max(140, Math.min(300, up ? above : below)) });
+  }, [options.length]);
+
+  const openList = (at?: number) => {
+    if (disabled) return;
+    place();
+    const sel = options.findIndex((o) => o.value === current && !o.disabled);
+    setActive(at ?? (sel >= 0 ? sel : enabledIdx[0] ?? -1));
+    setOpen(true);
+  };
+  const close = (refocus = true) => { setOpen(false); if (refocus) btn.current?.focus(); };
+  const choose = (i: number) => {
+    const o = options[i];
+    if (!o || o.disabled) return;
+    if (o.value !== current) onChange?.({ target: { value: o.value, name } });
+    close();
+  };
+  const move = (dir: 1 | -1) => {
+    if (!enabledIdx.length) return;
+    const k = enabledIdx.indexOf(active);
+    const next = k < 0 ? (dir > 0 ? 0 : enabledIdx.length - 1) : Math.min(enabledIdx.length - 1, Math.max(0, k + dir));
+    setActive(enabledIdx[next]);
+  };
+  const typeahead = (ch: string) => {
+    const now = Date.now();
+    typed.current = { text: (now - typed.current.at > 700 ? '' : typed.current.text) + ch.toLowerCase(), at: now };
+    const hit = options.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(typed.current.text));
+    if (hit >= 0) { if (open) setActive(hit); else openList(hit); }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (disabled) return;
+    const k = e.key;
+    if (!open) {
+      if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); openList(); }
+      else if (k.length === 1 && /\S/.test(k)) typeahead(k);
+      return;
+    }
+    if (k === 'ArrowDown') { e.preventDefault(); move(1); }
+    else if (k === 'ArrowUp') { e.preventDefault(); move(-1); }
+    else if (k === 'Home') { e.preventDefault(); setActive(enabledIdx[0] ?? -1); }
+    else if (k === 'End') { e.preventDefault(); setActive(enabledIdx[enabledIdx.length - 1] ?? -1); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(active); }
+    else if (k === 'Escape') { e.preventDefault(); close(); }
+    else if (k === 'Tab') close(false);
+    else if (k.length === 1 && /\S/.test(k)) typeahead(k);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (btn.current?.contains(t) || list.current?.contains(t)) return;
+      setOpen(false);
+    };
+    const reflow = () => place();
+    document.addEventListener('mousedown', outside);
+    window.addEventListener('resize', reflow);
+    window.addEventListener('scroll', reflow, true);
+    return () => { document.removeEventListener('mousedown', outside); window.removeEventListener('resize', reflow); window.removeEventListener('scroll', reflow, true); };
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open || active < 0) return;
+    list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active]);
+
+  const optId = (i: number) => `${fid}-opt-${i}`;
   return (
     <FieldShell id={fid} label={label} hint={hint} error={error} success={success} required={required} testId={testId}>
       <div className="bob-field__control">
-        <select id={fid} className="bob-input" aria-invalid={error ? true : undefined} aria-describedby={describedBy(fid, { hint, error, success })} data-testid={testId ? testId + '-input' : undefined} {...rest}>
-          {placeholder !== undefined && <option value="" disabled>{placeholder}</option>}
-          {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled} data-testid={testId ? `${testId}-option-${o.value}` : undefined}>{o.label}</option>)}
-        </select>
+        <button
+          ref={btn}
+          type="button"
+          id={fid}
+          name={name}
+          className={cx('bob-input', 'bob-select', !selected && 'bob-select--empty', open && 'is-open')}
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={open && active >= 0 ? optId(active) : undefined}
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(fid, { hint, error, success })}
+          disabled={disabled}
+          data-testid={testId ? testId + '-input' : undefined}
+          data-value={current}
+          onClick={() => (open ? close() : openList())}
+          onKeyDown={onKeyDown}
+          onBlur={() => onBlur?.()}
+        >
+          <span className="bob-select__value">{selected ? selected.label : placeholder ?? ''}</span>
+        </button>
         <span className="bob-select-chev"><ChevronDown {...ICON} /></span>
       </div>
+      {open && pos && createPortal(
+        <ul
+          ref={list}
+          id={listId}
+          role="listbox"
+          aria-labelledby={fid}
+          className={cx('bob-listbox', pos.up && 'bob-listbox--up')}
+          style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxH }}
+          data-testid={testId ? testId + '-listbox' : undefined}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {options.map((o, i) => (
+            <li
+              key={o.value}
+              id={optId(i)}
+              data-index={i}
+              role="option"
+              aria-selected={o.value === current}
+              aria-disabled={o.disabled || undefined}
+              className={cx('bob-listbox__opt', i === active && 'is-active', o.value === current && 'is-selected', o.disabled && 'is-disabled')}
+              data-testid={testId ? `${testId}-option-${o.value}` : undefined}
+              onMouseEnter={() => !o.disabled && setActive(i)}
+              onClick={() => choose(i)}
+            >
+              <span>{o.label}</span>
+              {o.value === current && <CheckCircle2 {...ICON} size={18} />}
+            </li>
+          ))}
+        </ul>,
+        document.body,
+      )}
     </FieldShell>
   );
 }

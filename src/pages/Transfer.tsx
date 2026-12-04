@@ -46,7 +46,7 @@ export function TransferPage() {
   const rawCents = parseAmount(form.amount || '0');
   const amountCents = isNaN(rawCents) || rawCents > 100_000_000_00 ? NaN : rawCents;
   const ownTargets = useMemo(() => accounts.filter((a) => a.id !== form.fromAccountId), [accounts, form.fromAccountId]);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setForm({ ...form, [k]: e.target.value }); setErrors((x) => ({ ...x, [k]: '' })); };
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => { setForm({ ...form, [k]: e.target.value }); setErrors((x) => ({ ...x, [k]: '' })); };
 
   function clientCheck() {
     const e: Record<string, string> = {};
