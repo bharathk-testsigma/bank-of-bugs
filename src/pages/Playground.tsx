@@ -123,7 +123,7 @@ export function PlaygroundPage() {
         )}
 
         <div className="grid-12">
-          <Card className="span-6" title="Set a balance" testId="pg-balance">
+          <Card className="span-6" title="Set a balance" subtitle="Records the difference as a Deposit or Adjustment, so history and totals still add up." testId="pg-balance">
             <form className="stack" onSubmit={(e) => { e.preventDefault(); run('bal', () => api('POST', '/playground/balance', bal), 'Balance updated'); }}>
               <Select label="Account" placeholder="Choose an account" value={bal.accountId} onChange={(e) => setBal({ ...bal, accountId: e.target.value })} testId="pg-balance-account"
                 options={(data?.accounts || []).map((a) => ({ value: a.id, label: `${data?.users.find((u) => u.id === a.userId)?.name}, ${a.name} ${a.number}, ${usd(a.balance)}` }))} />
