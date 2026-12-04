@@ -228,6 +228,7 @@ export function TransferPage() {
       </Card>
       <aside className="check-col" aria-label="Transfer preview" data-testid="transfer-summary">
         <div className="check" aria-hidden={false}>
+          <span className="stamp" aria-hidden="true">Not a real check :)</span>
           <div className="check__top">
             <div className="check__from"><strong>{user?.name || 'Account holder'}</strong><span>{from ? `${from.name} ${maskAccount(from.number)}` : 'Choose an account'}</span></div>
             <div className="check__date"><span>Date</span><strong>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</strong></div>

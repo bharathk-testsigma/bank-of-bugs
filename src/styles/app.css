@@ -498,3 +498,20 @@ a.bob-btn { text-decoration: none; }
 .auth__box { box-shadow: 0 1px 2px rgba(14,27,51,.05), 0 12px 32px rgba(14,27,51,.07); }
 @media (max-width: 1180px) { .spec--routing, .spec--toggle, .spec--badges { display: block; } }
 [data-theme="dark"] .specs { --tint-line: #2A3854; --tint-ink: #3A4A69; --tint-fill: #172238; }
+
+/* Front-of-pack honesty: declare the planted bugs like an ingredients list */
+.declare { margin-top: 28px; border: 2px solid rgba(255,255,255,.85); border-radius: 10px; padding: 16px 18px 14px; }
+.declare h3 { font: 800 20px/26px var(--font-sans); letter-spacing: -.01em; margin-bottom: 8px; }
+.declare__list, .declare__free { font-size: 14px; line-height: 22px; color: var(--on-navy-2); margin: 0 !important; max-width: none !important; }
+.declare__free { margin-top: 10px !important; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.2); }
+.declare b { color: var(--on-navy); font-weight: 700; font-variant-numeric: tabular-nums; }
+.declare__k { font-weight: 800; color: inherit; }
+.declare .declare__k { color: var(--on-navy); }
+.declare__aside { white-space: nowrap; }
+.fineprint { font-size: 14px; line-height: 22px; color: var(--text); border-top: 2px solid var(--text); padding-top: 12px; }
+
+/* A sticker on the form, a stamp on the check: two small jokes, no more */
+.sticker { position: absolute; top: -26px; right: -22px; z-index: 2; width: 84px; height: 84px; border-radius: 50%; background: #DCE7FF; color: var(--navy); border: 2px solid var(--navy); display: grid; place-items: center; text-align: center; font: 800 13px/15px var(--font-sans); transform: rotate(12deg); }
+.check { position: relative; }
+.stamp { position: absolute; right: 20px; bottom: 14px; transform: rotate(-6deg); border: 2px solid #B42318; color: #B42318; border-radius: 6px; padding: 2px 8px; font: 800 12px/18px var(--font-sans); opacity: .75; pointer-events: none; }
+@media (max-width: 900px) { .sticker { top: -6px; right: 0; width: 70px; height: 70px; font-size: 11px; line-height: 13px; } }

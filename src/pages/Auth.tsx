@@ -65,16 +65,23 @@ function AuthFrame({ children, onPick }: { children: React.ReactNode; onPick?: (
               </li>
             ))}
           </ul>
-          <dl className="auth__keys">
-            <div><dt>Password</dt><dd>Test@1234</dd></div>
-            <div><dt>Verification code</dt><dd>123456</dd></div>
-          </dl>
+          <section className="declare" aria-labelledby="declare-h" data-testid="login-declared-bugs">
+            <h3 id="declare-h">Every bug, declared upfront.</h3>
+            <p className="declare__list">
+              <span className="declare__k">Ingredients:</span> password <b>Test@1234</b>, code <b>123456</b> (works), code <b>000000</b> (expired),
+              {' '}<b>$13</b> (always fails), <b>$777</b> (stays pending for a minute), <b>$666</b> (reversed a minute later),
+              {' '}the same transfer twice in 2 minutes (we ask first), account <b>00000000</b> (doesn&rsquo;t exist),
+              {' '}bill numbers ending <b>00</b> (biller is down) or <b>11</b> (nothing due), 3 wrong passwords (locked for 15 minutes).
+            </p>
+            <p className="declare__free"><span className="declare__k">Free from:</span> real money, real banks, trackers. <span className="declare__aside">(Your data never leaves this browser.)</span></p>
+          </section>
         </div>
         <p className="auth__foot"><Link to="/playground" data-testid="login-playground-link">Testing playground</Link>: reset data, add latency, force failures.</p>
       </section>
       <main className="auth__panel" id="main">
         <Specimens />
         <div className="auth__box">
+          <span className="sticker" aria-hidden="true">0 real<br />dollars</span>
           <div className="row topbar__brand" style={{ display: 'flex' }}><LogoMark size={32} variant="light" /><strong>Bank of Bugs</strong></div>
           {children}
         </div>

@@ -141,7 +141,7 @@ export function DashboardPage() {
           </section>
         </aside>
       </div>
-      <p className="small text-2">Bank of Bugs is a simulated bank for testing. Balances aren&rsquo;t real money.</p>
+      <p className="fineprint"><span className="declare__k">Contains:</span> simulated money only. <span className="declare__k">Free from:</span> real banks and real dollars. <span className="text-2">(Want a clean slate? <Link to="/playground" data-testid="dashboard-playground-link">Reset everything in the playground</Link>.)</span></p>
     </div>
   );
 }
