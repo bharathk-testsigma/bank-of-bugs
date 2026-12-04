@@ -4,3 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "20"
+
+# The real backend: netlify/functions/api.mts serves /api/* from Postgres (Neon).
+# Set DATABASE_URL in the site's environment variables (a Neon connection string).
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["pg"]

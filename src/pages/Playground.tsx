@@ -47,7 +47,7 @@ export function PlaygroundPage() {
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }} data-testid="playground">
       <header className="pg-head" style={{ borderColor: 'var(--border)' }}>
         <div className="row"><FlaskConical size={22} strokeWidth={1.75} aria-hidden /><h1 style={{ font: '700 22px/30px var(--font-sans)' }}>Testing playground</h1>
-          <span className="bob-badge tone-info" data-testid="pg-transport">API: {transportMode() === 'sw' ? 'service worker (real HTTP)' : 'in-page'}</span></div>
+          <span className="bob-badge tone-info" data-testid="pg-transport">API: {transportMode() === 'remote' ? 'remote server (Postgres)' : transportMode() === 'sw' ? 'service worker (real HTTP)' : 'in-page'}</span></div>
         <div className="row">
           {user && <span className="small text-2" data-testid="pg-current-user">Signed in as {user.email}</span>}
           <Link to={user ? '/' : '/login'} className="bob-btn bob-btn--secondary" data-testid="pg-back">Back to the bank</Link>

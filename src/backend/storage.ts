@@ -38,7 +38,23 @@ async function idbPut(db: DB): Promise<void> {
   });
 }
 
+/**
+ * Pluggable storage driver. The browser keeps the default (IndexedDB/memory) driver;
+ * the real server (Netlify Function) installs a Postgres driver via setStorageDriver,
+ * so server.ts runs the same business rules against a real database.
+ */
+export interface StorageDriver {
+  loadDb(): Promise<DB>;
+  saveDb(db: DB): Promise<void>;
+  /** Runs tasks so two requests never overwrite each other's changes. */
+  serial<T>(task: () => Promise<T>): Promise<T>;
+}
+
+let driver: StorageDriver | null = null;
+export function setStorageDriver(d: StorageDriver | null) { driver = d; }
+
 export async function loadDb(): Promise<DB> {
+  if (driver) return driver.loadDb();
   if (!idbBroken && typeof indexedDB !== 'undefined') {
     try {
       const got = await idbGet();
@@ -55,6 +71,7 @@ export async function loadDb(): Promise<DB> {
 }
 
 export async function saveDb(db: DB): Promise<void> {
+  if (driver) return driver.saveDb(db);
   if (!idbBroken && typeof indexedDB !== 'undefined') {
     try { await idbPut(db); return; } catch { idbBroken = true; }
   }
@@ -64,6 +81,7 @@ export async function saveDb(db: DB): Promise<void> {
 /** Runs tasks one after another so two requests never overwrite each other's changes. */
 let chain: Promise<unknown> = Promise.resolve();
 export function serial<T>(task: () => Promise<T>): Promise<T> {
+  if (driver) return driver.serial(task);
   const run = chain.then(task, task);
   chain = run.catch(() => undefined);
   return run;
